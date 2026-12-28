@@ -1128,3 +1128,30 @@ export interface HomeDashboard {
   other_projects: { id: number; title: string; stage: string; status: ProjectStatus }[];
   follow_ups_due: number;
 }
+
+/* ---------------------------------------------------------- milestones -- */
+
+export interface MilestoneItem {
+  key: string;
+  label: string;
+  description: string;
+  /** What will count as evidence, shown before it is reached. */
+  how: string;
+  action_label: string;
+  /** Relative to /projects/{id}; empty string means the project home. */
+  action_path: string;
+  done: boolean;
+  source: "auto" | "manual" | null;
+  evidence: string | null;
+  note: string | null;
+  completed_at: string | null;
+}
+
+export interface ProjectProgress {
+  percent: number;
+  completed: number;
+  total: number;
+  next: MilestoneItem | null;
+  milestones: MilestoneItem[];
+  can_edit: boolean;
+}

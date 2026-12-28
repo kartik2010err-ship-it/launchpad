@@ -2747,3 +2747,115 @@ textarea:focus {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------------------------------------------------------------------------
+   Project progress (milestones)
+   --------------------------------------------------------------------------- */
+
+.progress-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.progress-head__percent {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+  min-width: 4.5ch;
+}
+.milestone-bar {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.milestone-bar__step {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule-strong);
+}
+.milestone-bar__step.is-done {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.progress-next {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+.progress-next__title {
+  font-weight: 600;
+  margin: 0.1rem 0;
+}
+
+.milestone-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.milestone {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--rule);
+}
+.milestone__mark {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--rule-strong);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
+}
+.milestone.is-done .milestone__mark {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--paper);
+}
+.milestone__body {
+  flex: 1;
+  min-width: 0;
+}
+.milestone__title {
+  font-weight: 500;
+}
+.milestone__form {
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.milestone__actions {
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .progress-next {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .milestone {
+    flex-wrap: wrap;
+  }
+  .milestone__actions {
+    margin-left: 2.15rem;
+  }
+}
+@media (max-width: 560px) {
+  /* Let the action drop under the text instead of squeezing it. */
+  .milestone__body {
+    flex-basis: calc(100% - 2.15rem);
+  }
+}

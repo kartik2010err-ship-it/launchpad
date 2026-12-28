@@ -172,6 +172,11 @@ export const api = {
   updateTask: (id: number, taskId: number, payload: Record<string, unknown>) =>
     patch<T.TimelineTask>(`/projects/${id}/tasks/${taskId}`, payload),
   readiness: (id: number) => get<T.Readiness>(`/projects/${id}/readiness`),
+  progress: (id: number) => get<T.ProjectProgress>(`/projects/${id}/milestones`),
+  completeMilestone: (id: number, key: string, note: string) =>
+    post<T.ProjectProgress>(`/projects/${id}/milestones/${key}/complete`, { note }),
+  undoMilestone: (id: number, key: string) =>
+    request<T.ProjectProgress>(`/projects/${id}/milestones/${key}`, { method: "DELETE" }),
   thisWeek: (id: number) => get<T.WeeklyPlan>(`/projects/${id}/this-week`),
   checklist: (id: number) =>
     get<{ groups: Record<string, { key: string; label: string; done: boolean; source: T.RequirementSource; due_date: string | null }[]> }>(

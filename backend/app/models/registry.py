@@ -9,6 +9,7 @@ from app.models import assistant as _assistant  # noqa: F401
 from app.models import historical as _historical  # noqa: F401
 from app.models import library as _library  # noqa: F401
 from app.models import outreach as _outreach  # noqa: F401
+from app.models import progress as _progress  # noqa: F401
 from app.models import project as _project  # noqa: F401
 from app.models import security as _security  # noqa: F401
 from app.models import team as _team  # noqa: F401

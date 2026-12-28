@@ -68,7 +68,8 @@ class Workspace(Base):
     is_personal: Mapped[bool] = mapped_column(Boolean, default=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
-    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Empty once the creator deletes their account; the record outlives them.
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     memberships: Mapped[list[WorkspaceMembership]] = relationship(
@@ -109,7 +110,8 @@ class WorkspaceInvitation(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     accepted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
-    created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Empty once the creator deletes their account; the record outlives them.
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     workspace: Mapped[Workspace] = relationship()

@@ -4,11 +4,11 @@ import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
 import QuestionHero from "../components/QuestionHero";
 import MentorThread from "../components/MentorThread";
+import ProgressCard from "../components/ProgressCard";
 import {
   Callout,
   Card,
   ErrorNote,
-  Gauge,
   Loading,
   Pill,
   SOURCE_COPY,
@@ -19,7 +19,6 @@ import {
 export default function ThisWeek() {
   const { project } = useProject();
   const week = useAsync(() => api.thisWeek(project.id), [project.id]);
-  const readiness = useAsync(() => api.readiness(project.id), [project.id]);
 
   return (
     <div className="stack">
@@ -29,21 +28,7 @@ export default function ThisWeek() {
 
       <QuestionHero project={project} />
 
-      {readiness.data && (
-        <Card title="Readiness by area" aside={<span className="num muted">{readiness.data.overall}% overall</span>}>
-          <div className="stack gap-4">
-            {readiness.data.areas.map((area) => (
-              <div key={area.key}>
-                <Gauge label={area.label} value={area.percent} suffix="%" />
-                <div className="faint">{area.note}</div>
-              </div>
-            ))}
-          </div>
-          <p className="faint mt-4 mb-0">
-            {readiness.data.disclaimer}
-          </p>
-        </Card>
-      )}
+      <ProgressCard projectId={project.id} />
 
       {week.loading && <Loading what="Working out this week" />}
       {week.error && <ErrorNote message={week.error} />}

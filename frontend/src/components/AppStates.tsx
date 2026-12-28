@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { reportError } from "../monitoring";
 
 export function FullPageLoading({ label = "Loading…" }: { label?: string }) {
   return (
@@ -45,6 +46,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Page crashed", error, info.componentStack);
+    reportError(error);
   }
 
   render() {
@@ -75,4 +77,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
       </FullPageMessage>
     );
   }
+}
+
+/** A strip across the top of every non-production build that names itself,
+ *  so test data is never mistaken for the real site. */
+export function EnvironmentBanner() {
+  const name = import.meta.env.VITE_ENVIRONMENT;
+  if (!name || name === "production") return null;
+  return (
+    <div className="env-banner" role="note">
+      {name.charAt(0).toUpperCase() + name.slice(1)} — test copy of Research Coach. Data here is not real and may be
+      reset.
+    </div>
+  );
 }

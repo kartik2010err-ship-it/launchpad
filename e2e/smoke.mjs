@@ -62,7 +62,10 @@ for (const [label, viewport] of Object.entries(VIEWPORTS)) {
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         loading: /Loading…/.test(document.body.innerText),
         crashed: !!document.querySelector(".app-state[role=alert]"),
+        title: document.title,
       }));
+      // Every signed-in page has its own tab title, never a leftover one.
+      if (!/^.+ · Research Coach$/.test(state.title) || /^(Sign in|Create an account)/.test(state.title)) problems.push(`tab title is "${state.title}"`);
       if (state.overflow > 2) problems.push(`scrolls sideways by ${state.overflow}px`);
       if (state.loading) problems.push("stuck loading");
       if (state.crashed) problems.push("error screen shown");

@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import DEV_SECRET, Settings, get_settings
-from app.db.bootstrap import _stored_fingerprint, prepare_database, schema_fingerprint
 from app.main import app
 from app.seed import run as seed_run
 
@@ -187,19 +186,6 @@ def test_an_unhandled_error_returns_json_with_a_reference(monkeypatch):
     assert "Reference:" in response.json()["detail"]
 
 
-def test_bootstrap_records_the_schema_and_skips_on_the_next_cold_start(monkeypatch):
-    prepare_database(force=True)
-    assert _stored_fingerprint() == schema_fingerprint()
-
-    from app.db import bootstrap
-
-    def must_not_run(*_a, **_k):
-        raise AssertionError("an unchanged schema should not be re-synced")
-
-    monkeypatch.setattr(bootstrap, "sync_columns", must_not_run)
-    prepare_database()  # unchanged models: one query, no sync
-
-
 # --------------------------------------------------------------------------- #
 # Email handling and rate limits
 # --------------------------------------------------------------------------- #
@@ -212,10 +198,10 @@ def test_sign_in_ignores_email_case(client):
 
 def test_registering_the_same_email_in_another_case_conflicts(client):
     email = f"case.{uuid.uuid4().hex[:6]}@example.edu"
-    first = client.post("/auth/register", json={"name": "A", "email": email, "password": "password1"})
+    first = client.post("/auth/register", json={"name": "A", "email": email, "password": "password1", "birth_month": 1, "birth_year": 2008})
     assert first.status_code == 201
     second = client.post(
-        "/auth/register", json={"name": "B", "email": email.upper(), "password": "password1"}
+        "/auth/register", json={"name": "B", "email": email.upper(), "password": "password1", "birth_month": 1, "birth_year": 2008}
     )
     assert second.status_code == 409
 
@@ -257,8 +243,32 @@ def test_a_shared_classroom_address_gets_a_larger_budget(client, monkeypatch):
     codes = [
         client.post(
             "/auth/register",
-            json={"name": f"S{i}", "email": f"s{i}.{stamp}@example.edu", "password": "password1"},
+            json={"name": f"S{i}", "email": f"s{i}.{stamp}@example.edu", "password": "password1", "birth_month": 1, "birth_year": 2008},
         ).status_code
         for i in range(10)
     ]
     assert codes == [201] * 10
+
+
+def test_staging_gets_the_same_safety_checks_as_production():
+    problems = Settings(environment="staging", secret_key=DEV_SECRET, database_url="sqlite:///./x.db").config_problems()
+    assert any("SECRET_KEY" in p for p in problems) and any("DATABASE_URL" in p for p in problems)
+    ok = Settings(environment="staging", secret_key="s" * 40, database_url="postgresql://u:p@h/db")
+    assert ok.config_problems() == [] and ok.environment_name == "staging"
+
+
+@pytest.mark.parametrize(
+    ("explicit", "vercel_env", "expected"),
+    [("", "production", "production"), ("", "preview", "preview"), ("", None, "development"),
+     ("staging", "preview", "staging"), ("Production", None, "production")],
+)
+def test_environment_naming(monkeypatch, explicit, vercel_env, expected):
+    if vercel_env:
+        monkeypatch.setenv("VERCEL_ENV", vercel_env)
+    else:
+        monkeypatch.delenv("VERCEL_ENV", raising=False)
+    assert Settings(environment=explicit, _env_file=None).environment_name == expected
+
+
+def test_health_reports_its_environment(client):
+    assert client.get("/health").json()["environment"] in {"development", "preview", "staging", "production"}

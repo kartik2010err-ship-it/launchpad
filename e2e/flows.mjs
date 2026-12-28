@@ -17,9 +17,18 @@ await page.getByRole("tab", { name: "Create an account" }).click();
 await page.getByLabel("Your name").fill("Flow Tester");
 await page.getByLabel("Email").fill(email);
 await page.getByLabel("Password").fill("flowpass123");
-await page.getByLabel("Password").press("Enter");
+await page.getByLabel("Birth month").selectOption("3");
+await page.getByLabel("Birth year").fill("2008");
+await page.getByLabel("Birth year").press("Enter");
 await page.waitForURL(/\/projects\/new/, { timeout: 10000 }).catch(() => {});
 step("sign-up via Enter lands on the deep-linked page", page.url().endsWith("/projects/new"), page.url());
+// The title is set by an effect just after navigation; wait for it, then read it once.
+const titleAfter = async (expected) => {
+  await page.waitForFunction((t) => document.title === t, expected, { timeout: 5000 }).catch(() => {});
+  return page.title();
+};
+let title = await titleAfter("New project · Research Coach");
+step("tab title follows the page after sign-up", title === "New project · Research Coach", title);
 
 // 2. Create a project and run the interview
 await page.getByLabel("Project title or rough topic").fill("Salt and plant growth");
@@ -44,6 +53,12 @@ await page.goto(`${BASE}/projects/${pid}/analysis`);
 await page.waitForLoadState("networkidle");
 const hasScore = /\b\d{1,3}\b/.test(await page.locator("main, .main, #root").first().innerText());
 step("evaluation renders on analysis page", hasScore && errors.length === 0);
+
+// Client-side navigation (no reload) updates the tab title too.
+await page.getByRole("link", { name: "AI Research Assistant" }).first().click();
+await page.waitForURL(/assistant/, { timeout: 10000 }).catch(() => {});
+title = await titleAfter("AI Research Assistant · Research Coach");
+step("tab title is right after clicking through to the assistant", title === "AI Research Assistant · Research Coach", title);
 
 // 3. Survives reload
 await page.reload();

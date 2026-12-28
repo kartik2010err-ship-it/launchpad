@@ -2736,3 +2736,207 @@ textarea:focus {
     animation: none;
   }
 }
+
+/* A button that reads as an inline link, for actions inside a sentence. */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------------------
+   Project progress (milestones)
+   --------------------------------------------------------------------------- */
+
+.progress-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.progress-head__percent {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+  min-width: 4.5ch;
+}
+.milestone-bar {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.milestone-bar__step {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--rule-strong);
+}
+.milestone-bar__step.is-done {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.progress-next {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+.progress-next__title {
+  font-weight: 600;
+  margin: 0.1rem 0;
+}
+
+.milestone-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.milestone {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--rule);
+}
+.milestone__mark {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--rule-strong);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
+}
+.milestone.is-done .milestone__mark {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--paper);
+}
+.milestone__body {
+  flex: 1;
+  min-width: 0;
+}
+.milestone__title {
+  font-weight: 500;
+}
+.milestone__form {
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.milestone__actions {
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .progress-next {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .milestone {
+    flex-wrap: wrap;
+  }
+  .milestone__actions {
+    margin-left: 2.15rem;
+  }
+}
+@media (max-width: 560px) {
+  /* Let the action drop under the text instead of squeezing it. */
+  .milestone__body {
+    flex-basis: calc(100% - 2.15rem);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Account, privacy and terms
+   --------------------------------------------------------------------------- */
+
+.btn--danger {
+  background: var(--flag);
+  border-color: var(--flag);
+  color: var(--paper);
+}
+.btn--danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+}
+.kv dt {
+  color: var(--ink-soft);
+}
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.legal-page {
+  max-width: 760px;
+  margin: 6vh auto;
+  padding: 0 1rem;
+}
+.legal-page__body h1 {
+  margin-top: 0;
+}
+.legal-page__body h2 {
+  font-size: 1.05rem;
+  margin: 1.6rem 0 0.4rem;
+}
+.legal-page__body li {
+  margin-bottom: 0.4rem;
+}
+.legal-page__draft {
+  border-left: 3px solid var(--warn);
+  padding: 0.4rem 0.75rem;
+  background: var(--warn-soft);
+}
+
+.age-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.75rem;
+}
+.rail__foot .rail__link--foot {
+  display: block;
+  padding-left: 0;
+  margin-top: 0.4rem;
+}
+.landing__notice {
+  padding: 0.75rem 1rem;
+  text-align: center;
+  background: var(--ok-soft);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ok);
+}
+fieldset.field > legend {
+  padding: 0;
+}
+
+.env-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 0.35rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  background: var(--warn);
+  color: var(--paper);
+  font-weight: 600;
+}

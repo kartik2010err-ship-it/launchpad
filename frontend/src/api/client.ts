@@ -128,6 +128,24 @@ export const api = {
   login: (email: string, password: string) => post<TokenResponse>("/auth/login", { email, password }),
   register: (payload: Record<string, unknown>) => post<TokenResponse>("/auth/register", payload),
   me: () => get<T.User>("/auth/me"),
+  /** Every stored record about the signed-in account, as a downloaded file. */
+  downloadMyData: async (): Promise<void> => {
+    const data = await get<unknown>("/auth/me/export");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "research-coach-my-data.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
+  deleteAccount: (password: string, confirm: string) =>
+    request<void>("/auth/delete-account", { method: "POST", body: JSON.stringify({ password, confirm }) }),
+  forgotPassword: (email: string) => post<{ detail: string }>("/auth/forgot-password", { email }),
+  resetPassword: (token: string, password: string) =>
+    post<TokenResponse>("/auth/reset-password", { token, password }),
 
   listProjects: (workspaceId?: number) =>
     get<T.Project[]>(`/projects${workspaceId ? `?workspace_id=${workspaceId}` : ""}`),
@@ -169,6 +187,11 @@ export const api = {
   updateTask: (id: number, taskId: number, payload: Record<string, unknown>) =>
     patch<T.TimelineTask>(`/projects/${id}/tasks/${taskId}`, payload),
   readiness: (id: number) => get<T.Readiness>(`/projects/${id}/readiness`),
+  progress: (id: number) => get<T.ProjectProgress>(`/projects/${id}/milestones`),
+  completeMilestone: (id: number, key: string, note: string) =>
+    post<T.ProjectProgress>(`/projects/${id}/milestones/${key}/complete`, { note }),
+  undoMilestone: (id: number, key: string) =>
+    request<T.ProjectProgress>(`/projects/${id}/milestones/${key}`, { method: "DELETE" }),
   thisWeek: (id: number) => get<T.WeeklyPlan>(`/projects/${id}/this-week`),
   checklist: (id: number) =>
     get<{ groups: Record<string, { key: string; label: string; done: boolean; source: T.RequirementSource; due_date: string | null }[]> }>(

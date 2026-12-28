@@ -154,13 +154,13 @@ Being straight about the edges:
 - **No official rule data.** The AzSEF and ISEF entries are a plausible
   structure, not scraped from official documents. Everything is labelled
   unverified for exactly this reason.
-- **Additive migrations only.** New tables and columns are applied
-  automatically on the first request after a deploy (`app/db/bootstrap.py`);
-  renames, type changes and drops still need hand-written SQL. Alembic is the
-  next step if the schema starts changing shape.
+- **Schema changes are Alembic migrations** (`backend/migrations`). They are
+  applied on the first request after a deploy, and CI checks that they match
+  the models.
 - **Auth is minimal.** PBKDF2 hashing and HMAC-signed tokens from the standard
   library, with database-backed rate limits on sign-in, sign-up and join
-  codes. No refresh tokens, no password reset, no email verification.
+  codes, and an emailed one-time password-reset link (via Resend). No refresh
+  tokens and no email verification.
 - **Mentor comments are not threaded** and there are no notifications.
 - **Nothing is exportable.** No PDF of the research plan, no poster export.
 - The AI project manager (re-planning after a delay) recomputes downstream task

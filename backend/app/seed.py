@@ -32,7 +32,8 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 
 from app.core.security import hash_password
-from app.db.session import Base, SessionLocal, engine
+from app.db.bootstrap import migrate_to_head, reset_schema
+from app.db.session import SessionLocal
 from app.models.enums import (
     ActivityKind,
     Category,
@@ -179,9 +180,6 @@ def database_is_empty() -> bool:
     demo data is unambiguously safe.
     """
 
-    # The table has to exist before it can be counted — on a genuinely fresh
-    # database this is what creates it.
-    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         return (db.scalar(select(func.count()).select_from(User)) or 0) == 0
@@ -213,11 +211,9 @@ def run(reset: bool = True) -> None:
 
     random.seed(11)
     if reset:
-        Base.metadata.drop_all(bind=engine)
-    # Idempotent: creates missing tables, leaves existing ones untouched. Note
-    # it does not alter existing tables, so a *column* added later still needs a
-    # real migration — this project has no migration tool yet.
-    Base.metadata.create_all(bind=engine)
+        reset_schema()
+    else:
+        migrate_to_head()
     db = SessionLocal()
     today = date.today()
 
@@ -689,7 +685,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.reset:
-        run(reset=True)
+        from app.db.bootstrap import ResetRefused
+
+        try:
+            run(reset=True)
+        except ResetRefused as refused:
+            raise SystemExit(str(refused)) from None
     elif seed_if_empty():
         pass  # run() already printed the summary
     else:

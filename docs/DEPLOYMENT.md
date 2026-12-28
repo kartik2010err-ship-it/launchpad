@@ -79,10 +79,20 @@ sign-ins each account gets per 5 minutes.
 
 **Do not give Preview deployments the production `DATABASE_URL`.** A preview
 build runs whatever code is on its branch, including schema changes, against
-whatever database it is given. With no `DATABASE_URL`, previews run on a
-throwaway SQLite copy of the demo data, which is what you want for clicking
-through a pull request. For a real Postgres preview, create a Neon branch and
-set its URL for Preview only.
+whatever database it is given.
+
+Previews use their own permanent database: a **separate Neon project**
+(`research-coach-preview`), with its `DATABASE_URL` and its own `SECRET_KEY`
+set in Vercel for **Preview only**. Leave `SEED_DEMO_DATA` unset there, so it
+holds the made-up demo accounts and nothing else. Do not use a Neon *branch* of
+production for this: a branch starts as a full copy of every student's data.
+All preview deployments share this database, so a branch that adds a
+migration upgrades it for every preview.
+
+Without a Preview `DATABASE_URL`, a preview falls back to a SQLite file in the
+server's temporary folder. Vercel runs several short-lived servers, each with
+its own copy, so an account made on one is unknown to the next and sign-in
+fails with "Email or password is incorrect". Production refuses this fallback.
 
 If production is missing `SECRET_KEY` or `DATABASE_URL`, the API refuses every
 request with "The server is not configured yet" instead of running unsafely.
@@ -232,7 +242,7 @@ can be tried on the real hosting before students see it.
 2. **Branch:** create a `staging` branch in GitHub from `main`.
 3. **Vercel:** Settings → Environments → **Preview** → add each staging
    variable from the table above, choosing **Branch: `staging`** so it applies
-   only to that branch. Other previews keep using throwaway demo data.
+   only to that branch. Other previews keep using the shared preview database.
 4. Push to `staging`. Its address stays the same every time:
    `research-coach-git-staging-<your-team>.vercel.app` (Deployments shows it).
    Vercel asks for your Vercel login before showing previews; that is expected.

@@ -1,66 +1,67 @@
 /*
-  Research Coach — visual system
+  Research Coach — visual system (Poster)
 
-  The subject is a measuring instrument for research quality, used by teenagers
-  and their advisor. So the surface reads like a darkened instrument panel: deep
-  charcoal-navy ground, cards that sit a step above it, hairline rules, a cool
-  cyan-blue accent, and a signal palette reserved for things that are actually
-  signals (flags, warnings, unassessable scores).
+  A science-fair poster, calmed down for daily use: neutral ground, ink type,
+  sunflower yellow as the one accent and electric blue for links and focus.
+  The landing page, onboarding and milestone celebrations go full yellow
+  (styles/poster.css); every working screen stays on the neutral ground.
 
-  Everything below is driven by the tokens in this block. No component assigns a
-  raw colour; changing the theme means changing these values and nothing else,
-  which is what keeps the landing page, the workspace, the library and the
-  team dashboards looking like one product.
+  Everything below is driven by the tokens in the :root block. No component
+  assigns a raw colour; changing the theme means changing these values and
+  nothing else. Light or dark follows the device setting.
 
-  Contrast targets: --ink on --surface is ~14:1, --ink-soft ~7:1, --ink-faint
-  ~5:1 on every surface, and every status colour clears 4.5:1 on its own soft background.
-
-  One deliberate piece of boldness: the student's research question is set large
-  in serif, like the object under study. Everything around it stays quiet.
+  Contrast: --ink on --surface 18:1, --ink-soft 10:1, --ink-faint 6.2:1 on the
+  ground; blue links 4.7:1 or better; text on yellow is always ink (13:1).
 */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Ground -> raised. Three steps is enough; more reads as clutter. */
-  --paper: #0e1319;
-  --surface: #161c24;
-  --surface-sunk: #10161d;
-  --surface-raised: #1d242e;
+  /* Poster, inside the app: calm neutral ground, ink type, one yellow
+     accent. Yellow is always a fill with ink on it (13:1), never text on a
+     light ground (1.4:1). Blue is the link and focus colour: 5.3:1 on
+     white, 4.7:1 on the ground. Light or dark follows the device. */
+  --paper: #f1f1ec;
+  --surface: #ffffff;
+  --surface-sunk: #ebebe4;
+  --surface-raised: #fafaf7;
 
-  --ink: #e8edf2;
-  --ink-soft: #9aa7b5;
-  --ink-faint: #8593a1;
+  --ink: #141414;
+  --ink-soft: #45453f;
+  --ink-faint: #595954;
 
-  --rule: #262f3a;
-  --rule-strong: #36414f;
+  --rule: #dcdcd5;
+  --rule-strong: #a9a9a0;
 
-  /* A cool, restrained blue. Saturated enough to read as the action colour,
-     dark enough that a screen full of it is not tiring. */
-  --accent: #4d9fff;
-  --accent-hover: #6fb2ff;
-  --accent-soft: #14243a;
-  --accent-line: #27436b;
-  --on-accent: #08111c;
+  --accent: #1e5bff;
+  --accent-hover: #1647d6;
+  --accent-soft: #e8eeff;
+  --accent-line: #a9c0ff;
+  --on-accent: #ffffff;
 
-  --flag: #ff7a6b;
-  --flag-soft: #2a1614;
-  --warn: #e5b45c;
-  --warn-soft: #271f11;
-  --ok: #4fd39c;
-  --ok-soft: #10241d;
-  --inert: #8593a1; /* text-safe: ≥4.9:1 on every surface */
+  --yellow: #ffd23f;
+  --on-yellow: #141414;
+  --yellow-soft: #fff1b8;
+  --edge: #141414;
+  --hard: 3px 3px 0 #141414;
 
-  --sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  --serif: "IBM Plex Serif", Georgia, serif;
-  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --flag: #b42318;
+  --flag-soft: #fde8e6;
+  --warn: #7a5200;
+  --warn-soft: #fff1b8;
+  --ok: #1f7a45;
+  --ok-soft: #e3f4ea;
+  --inert: #595954; /* text-safe on every surface */
 
-  --radius: 4px;
-  --shell-rail: 240px;
+  --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --radius: 12px;
+  --shell-rail: 264px;
 
   /* Spacing scale. Every gap, pad and margin in a new component comes from
-     here. The point is not the specific numbers — it is that there is a fixed
-     set of them, so two screens built months apart still line up. */
+     here, so two screens built months apart still line up. */
   --space-1: 0.25rem;
   --space-2: 0.4rem;
   --space-3: 0.6rem;
@@ -69,21 +70,48 @@
   --space-6: 1.6rem;
   --space-7: 2.4rem;
 
-  /* Type scale. Five sizes is enough for an instrument panel; a sixth is
-     almost always a sign that hierarchy is being solved with size instead of
-     with weight, colour or space. */
-  --text-xs: 0.72rem;
-  --text-sm: 0.82rem;
-  --text-base: 0.94rem;
-  --text-lg: 1.12rem;
-  --text-xl: 1.5rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.86rem;
+  --text-base: 1rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.6rem;
 
   --weight-normal: 400;
-  --weight-medium: 500;
-  --weight-bold: 600;
+  --weight-medium: 600;
+  --weight-bold: 750;
 
-  --line-tight: 1.3;
-  --line-body: 1.6;
+  --line-tight: 1.25;
+  --line-body: 1.55;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #0f0f0f;
+    --surface: #191919;
+    --surface-sunk: #232320;
+    --surface-raised: #1f1f1f;
+    --ink: #f2f2ee;
+    --ink-soft: #c9c9c1;
+    --ink-faint: #a8a8a0;
+    --rule: #2f2f2c;
+    --rule-strong: #57574f;
+    --accent: #8aaaff;
+    --accent-hover: #a9c0ff;
+    --accent-soft: #1a2440;
+    --accent-line: #34508f;
+    --on-accent: #0f0f0f;
+    --yellow-soft: #352d0c;
+    --edge: #f2f2ee;
+    --hard: 3px 3px 0 #000000;
+    --flag: #ff8a80;
+    --flag-soft: #35140f;
+    --warn: #f0c75e;
+    --warn-soft: #352d0c;
+    --ok: #6fd39a;
+    --ok-soft: #10291b;
+    --inert: #a8a8a0;
+  }
 }
 
 * {
@@ -101,8 +129,9 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
+  font-variation-settings: "wdth" 100;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -111,13 +140,15 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 500;
-  letter-spacing: -0.012em;
-  line-height: 1.25;
+  font-weight: 750;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 850;
 }
 h2 {
   font-size: 1.15rem;
@@ -394,7 +425,9 @@ button {
 
 .gauge__fill {
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 0;
+  bottom: 0;
+  left: 0;
   background: var(--accent);
   transition: width 620ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }

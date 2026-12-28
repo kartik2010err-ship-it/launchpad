@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.main import app
-from app.models.project import utcnow
+from app.models.project import User, utcnow
 from app.models.security import PasswordResetToken, RateLimitHit
 from app.seed import run as seed_run
 from app.services import email as email_service
@@ -132,6 +132,39 @@ def test_asking_again_cancels_the_earlier_link(client, outbox):
     first, second = _token_from(outbox[0]), _token_from(outbox[1])
     assert client.post("/auth/reset-password", json={"token": first, "password": "old-link-pass"}).status_code == 400
     assert client.post("/auth/reset-password", json={"token": second, "password": "new-link-pass"}).status_code == 200
+
+
+def test_using_one_link_cancels_every_other_unused_link(client, outbox):
+    """Two links can be live at once, e.g. two requests racing each other.
+    The moment one is used, the other must stop working."""
+
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    used = _token_from(outbox[0])
+    spare = "spare-" + uuid.uuid4().hex
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email))
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=password_reset._hash(spare),
+                expires_at=utcnow() + timedelta(minutes=30),
+            )
+        )
+        db.commit()
+        user_id = user.id
+
+    assert client.post("/auth/reset-password", json={"token": used, "password": "chosen-pass"}).status_code == 200
+
+    with SessionLocal() as db:
+        unused = db.scalars(
+            select(PasswordResetToken).where(
+                PasswordResetToken.user_id == user_id, PasswordResetToken.used_at.is_(None)
+            )
+        ).all()
+    assert unused == []
+    assert client.post("/auth/reset-password", json={"token": spare, "password": "hijack-pass"}).status_code == 400
+    assert _login(client, email, "chosen-pass").status_code == 200
 
 
 def test_a_made_up_token_is_refused(client):

@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Gauge, Pill } from "../components/ui";
 import { Meter, Stat, StatusPill } from "../components/workspace-ui";
 
@@ -9,10 +9,17 @@ import { Meter, Stat, StatusPill } from "../components/workspace-ui";
  */
 export default function Landing() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const justDeleted = params.get("deleted") === "1";
   const go = (path: string) => () => navigate(path);
 
   return (
     <div className="landing">
+      {justDeleted && (
+        <div className="landing__notice" role="status">
+          Your account and its data have been deleted.
+        </div>
+      )}
       <nav className="landing__nav">
         <div className="landing__nav-inner">
           <a href="#top" className="landing__mark">
@@ -279,7 +286,8 @@ export default function Landing() {
       </section>
 
       <footer className="landing__footer">
-        Research Coach — a research mentoring tool. Not affiliated with AzSEF or ISEF.
+        Research Coach — a research mentoring tool. Not affiliated with AzSEF or ISEF. ·{" "}
+        <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
       </footer>
     </div>
   );

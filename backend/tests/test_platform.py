@@ -198,10 +198,10 @@ def test_sign_in_ignores_email_case(client):
 
 def test_registering_the_same_email_in_another_case_conflicts(client):
     email = f"case.{uuid.uuid4().hex[:6]}@example.edu"
-    first = client.post("/auth/register", json={"name": "A", "email": email, "password": "password1"})
+    first = client.post("/auth/register", json={"name": "A", "email": email, "password": "password1", "birth_month": 1, "birth_year": 2008})
     assert first.status_code == 201
     second = client.post(
-        "/auth/register", json={"name": "B", "email": email.upper(), "password": "password1"}
+        "/auth/register", json={"name": "B", "email": email.upper(), "password": "password1", "birth_month": 1, "birth_year": 2008}
     )
     assert second.status_code == 409
 
@@ -243,7 +243,7 @@ def test_a_shared_classroom_address_gets_a_larger_budget(client, monkeypatch):
     codes = [
         client.post(
             "/auth/register",
-            json={"name": f"S{i}", "email": f"s{i}.{stamp}@example.edu", "password": "password1"},
+            json={"name": f"S{i}", "email": f"s{i}.{stamp}@example.edu", "password": "password1", "birth_month": 1, "birth_year": 2008},
         ).status_code
         for i in range(10)
     ]

@@ -2859,3 +2859,72 @@ textarea:focus {
     flex-basis: calc(100% - 2.15rem);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Account, privacy and terms
+   --------------------------------------------------------------------------- */
+
+.btn--danger {
+  background: var(--flag);
+  border-color: var(--flag);
+  color: var(--paper);
+}
+.btn--danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+}
+.kv dt {
+  color: var(--ink-soft);
+}
+.kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.legal-page {
+  max-width: 760px;
+  margin: 6vh auto;
+  padding: 0 1rem;
+}
+.legal-page__body h1 {
+  margin-top: 0;
+}
+.legal-page__body h2 {
+  font-size: 1.05rem;
+  margin: 1.6rem 0 0.4rem;
+}
+.legal-page__body li {
+  margin-bottom: 0.4rem;
+}
+.legal-page__draft {
+  border-left: 3px solid var(--warn);
+  padding: 0.4rem 0.75rem;
+  background: var(--warn-soft);
+}
+
+.age-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.75rem;
+}
+.rail__foot .rail__link--foot {
+  display: block;
+  padding-left: 0;
+  margin-top: 0.4rem;
+}
+.landing__notice {
+  padding: 0.75rem 1rem;
+  text-align: center;
+  background: var(--ok-soft);
+  color: var(--ink);
+  border-bottom: 1px solid var(--ok);
+}
+fieldset.field > legend {
+  padding: 0;
+}

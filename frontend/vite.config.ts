@@ -25,11 +25,11 @@ function siteFiles(siteUrl: string | undefined): Plugin {
       // Only the public pages are worth indexing; everything else needs a
       // sign-in and would show a crawler the sign-in form.
       // Assets stay crawlable: Google renders the landing page with its JS/CSS.
-      const robots = ["User-agent: *", "Allow: /$", "Allow: /sign-in", "Allow: /assets/", "Allow: /favicon.svg", "Disallow: /"];
+      const robots = ["User-agent: *", "Allow: /$", "Allow: /sign-in", "Allow: /privacy", "Allow: /terms", "Allow: /assets/", "Allow: /favicon.svg", "Disallow: /"];
       if (site) robots.push(`Sitemap: ${site}/sitemap.xml`);
       this.emitFile({ type: "asset", fileName: "robots.txt", source: robots.join("\n") + "\n" });
       if (site) {
-        const urls = ["/", "/sign-in"]
+        const urls = ["/", "/sign-in", "/privacy", "/terms"]
           .map((path) => `  <url><loc>${site}${path}</loc></url>`)
           .join("\n");
         this.emitFile({

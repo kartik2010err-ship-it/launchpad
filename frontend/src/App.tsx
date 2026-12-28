@@ -7,9 +7,11 @@ import Landing from "./pages/Landing";
 import SignIn, { safeNext } from "./pages/SignIn";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import { Privacy, Terms } from "./pages/Legal";
 // Pages load on demand: a visitor on the landing page should not download the
 // timeline planner. Landing and sign-in stay in the main bundle for first paint.
 const Projects = lazy(() => import("./pages/Projects"));
+const Account = lazy(() => import("./pages/Account"));
 const Home = lazy(() => import("./pages/Home"));
 const NewProject = lazy(() => import("./pages/NewProject"));
 const ProjectLayout = lazy(() => import("./pages/ProjectLayout"));
@@ -94,6 +96,8 @@ export default function App() {
         <Route path="/sign-in" element={<SignIn />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<PublicApp />} />
       </Routes>
     );
@@ -109,6 +113,9 @@ export default function App() {
         <Route path="/sign-in" element={<AfterSignIn />} />
         {/* An emailed reset link still works if this browser is signed in. */}
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/account" element={<Account />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/new" element={<NewProject />} />
 

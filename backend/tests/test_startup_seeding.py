@@ -60,6 +60,8 @@ def test_restart_does_not_delete_a_real_account(client):
             "password": "a-real-password",
             "role": "student",
             "grade_level": 11,
+            "birth_month": 1,
+            "birth_year": 2008,
         },
     )
     assert registration.status_code in (200, 201), registration.text

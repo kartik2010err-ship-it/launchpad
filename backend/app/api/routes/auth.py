@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -8,8 +11,8 @@ from app.core import rate_limit
 from app.core.security import create_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.enums import Role
-from app.models.project import User
-from app.services import password_reset, workspace_service
+from app.models.project import User, utcnow
+from app.services import account_service, password_reset, workspace_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -24,13 +27,30 @@ def _user_by_email(db: Session, email: str) -> User | None:
     return db.scalars(select(User).where(func.lower(User.email) == email)).first()
 
 
+MINIMUM_AGE = 13
+UNDER_AGE = (
+    "Sorry, you need to be 13 or older to create a Research Coach account. "
+    "Ask a parent, guardian or teacher about other ways to get help with your project."
+)
+
+
+def is_old_enough(birth_year: int, birth_month: int, today: date | None = None) -> bool:
+    """13 or older, given only a month and year: someone born this month 13
+    years ago counts, so nobody old enough is ever refused."""
+
+    today = today or date.today()
+    return (birth_year, birth_month) <= (today.year - MINIMUM_AGE, today.month)
+
+
 class RegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=256)
     role: Role = Role.STUDENT
-    school: str | None = None
-    grade_level: int | None = None
+    grade_level: int | None = Field(default=None, ge=1, le=12)
+    # A neutral age screen: asked of everyone, used once, never stored.
+    birth_month: int = Field(ge=1, le=12)
+    birth_year: int = Field(ge=1900)
 
 
     normalize_email = field_validator("email")(_normalize_email)
@@ -63,6 +83,10 @@ def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db
     bucket = f"register:{rate_limit.client_ip(request)}"
     rate_limit.check(db, bucket)
     rate_limit.record(db, bucket)
+    if payload.birth_year > date.today().year:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Check the birth year.")
+    if not is_old_enough(payload.birth_year, payload.birth_month):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, UNDER_AGE)
     if _user_by_email(db, payload.email):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account already uses that email.")
     user = User(
@@ -70,8 +94,8 @@ def register(payload: RegisterIn, request: Request, db: Session = Depends(get_db
         email=payload.email,
         hashed_password=hash_password(payload.password),
         role=payload.role,
-        school=payload.school,
         grade_level=payload.grade_level,
+        age_confirmed_at=utcnow(),
     )
     db.add(user)
     db.flush()
@@ -150,3 +174,50 @@ def reset_password(payload: ResetPasswordIn, request: Request, db: Session = Dep
             "This reset link is invalid, already used, or expired. Request a new one.",
         ) from None
     return TokenOut(access_token=create_token(user.id), user_id=user.id, name=user.name, role=Role(user.role))
+
+
+# --------------------------------------------------------------------------- #
+# Your data: export and deletion
+# --------------------------------------------------------------------------- #
+
+
+class DeleteAccountIn(BaseModel):
+    password: str = Field(max_length=256)
+    confirm: str
+
+
+@router.get("/me/export")
+def export_my_data(user: User = Depends(current_user), db: Session = Depends(get_db)) -> JSONResponse:
+    """Everything stored about the signed-in account, as a downloadable file."""
+
+    return JSONResponse(
+        account_service.export_account(db, user),
+        headers={"Content-Disposition": 'attachment; filename="research-coach-my-data.json"'},
+    )
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: DeleteAccountIn,
+    request: Request,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Permanently delete the signed-in account and its data.
+
+    Asks for the password again, so a borrowed signed-in laptop can't do it,
+    and for the word DELETE, so it can't happen by accident.
+    """
+
+    bucket = f"login-email:{user.email.lower()}"
+    rate_limit.check(db, bucket)
+    if not verify_password(payload.password, user.hashed_password):
+        rate_limit.record(db, bucket)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That password is not correct.")
+    if payload.confirm.strip() != "DELETE":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type DELETE to confirm.")
+    try:
+        account_service.delete_account(db, user)
+    except account_service.AccountDeletionBlocked as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, " ".join(exc.reasons)) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

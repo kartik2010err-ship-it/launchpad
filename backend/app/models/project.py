@@ -46,6 +46,9 @@ class User(Base):
     password_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    # When this person passed the sign-up age screen (13 or older). The birth
+    # date itself is never stored. Empty for accounts made before the screen.
+    age_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
     projects: Mapped[list[Project]] = relationship(
         back_populates="owner", foreign_keys="Project.owner_id"

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../state/auth";
+import { ApiError } from "../api/client";
 import { Callout } from "../components/ui";
 
 /** Only same-site paths, so a crafted link cannot bounce a student off-site. */
@@ -8,12 +9,35 @@ export function safeNext(value: string | null): string {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : "/home";
 }
 
+// Remembers, in this browser, that the age screen said no, so the answer
+// can't be changed by going back and picking another year.
+const AGE_BLOCK_KEY = "research-coach-age-block";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+  "October", "November", "December"];
+
+function ageBlocked(): boolean {
+  try {
+    return localStorage.getItem(AGE_BLOCK_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function SignIn() {
   const { signIn, signUp } = useAuth();
   const [params] = useSearchParams();
   const [mode, setMode] = useState<"in" | "up">(params.get("mode") === "up" ? "up" : "in");
   const intent = params.get("intent"); // "project" | "workspace" | null — informs post-signup copy only
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", grade_level: 10 });
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    role: "student",
+    grade_level: 10,
+    birth_month: "",
+    birth_year: "",
+  });
+  const [blocked, setBlocked] = useState(ageBlocked);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -38,11 +62,22 @@ export default function SignIn() {
           password: form.password,
           role: form.role,
           grade_level: form.role === "student" ? Number(form.grade_level) : null,
+          birth_month: Number(form.birth_month),
+          birth_year: Number(form.birth_year),
         });
       // Signing in re-renders the app with its signed-in routes, where
       // /sign-in forwards to ?next= (see AfterSignIn in App).
     } catch (err) {
-      setError((err as Error).message);
+      if (mode === "up" && err instanceof ApiError && err.status === 403) {
+        try {
+          localStorage.setItem(AGE_BLOCK_KEY, "1");
+        } catch {
+          /* storage blocked: the server still refuses */
+        }
+        setBlocked(true);
+      } else {
+        setError((err as Error).message);
+      }
     } finally {
       setBusy(false);
     }
@@ -154,7 +189,7 @@ export default function SignIn() {
                 <span className="field__label">Grade</span>
                 <input
                   type="number"
-                  min={5}
+                  min={7}
                   max={12}
                   value={form.grade_level}
                   onChange={(e) => setForm({ ...form, grade_level: Number(e.target.value) })}
@@ -164,11 +199,63 @@ export default function SignIn() {
           </div>
         )}
 
+        {mode === "up" && (
+          <fieldset className="field m-0" style={{ border: 0, padding: 0 }}>
+            <legend className="field__label">When were you born?</legend>
+            <div className="age-row">
+              <select
+                aria-label="Birth month"
+                required
+                value={form.birth_month}
+                onChange={(e) => setForm({ ...form, birth_month: e.target.value })}
+              >
+                <option value="">Month</option>
+                {MONTHS.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                aria-label="Birth year"
+                type="number"
+                inputMode="numeric"
+                placeholder="Year"
+                min={1900}
+                max={new Date().getFullYear()}
+                required
+                value={form.birth_year}
+                onChange={(e) => setForm({ ...form, birth_year: e.target.value })}
+              />
+            </div>
+            <span className="faint">We don't store your birth date.</span>
+          </fieldset>
+        )}
+
         {error && <Callout tone="flag">{error}</Callout>}
 
-        <button type="submit" className="btn" disabled={busy || !form.email || !form.password}>
-          {busy ? "Working…" : mode === "in" ? "Sign in" : "Create account"}
-        </button>
+        {mode === "up" && blocked ? (
+          <Callout tone="note" title="You need to be 13 or older">
+            Research Coach accounts are for people 13 and older. Ask a parent, guardian or teacher about other ways to
+            get help with your project.
+          </Callout>
+        ) : (
+          <button
+            type="submit"
+            className="btn"
+            disabled={
+              busy || !form.email || !form.password || (mode === "up" && (!form.birth_month || !form.birth_year))
+            }
+          >
+            {busy ? "Working…" : mode === "in" ? "Sign in" : "Create account"}
+          </button>
+        )}
+        {mode === "up" && !blocked && (
+          <p className="faint m-0">
+            By creating an account you agree to the <Link to="/terms">terms of use</Link> and{" "}
+            <Link to="/privacy">privacy policy</Link>.
+          </p>
+        )}
 
         <p className="faint m-0">
           Demo accounts use the password <code>coach1234</code> — try <code>ava@example.edu</code> for a weak project,{" "}

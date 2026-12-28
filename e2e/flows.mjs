@@ -17,7 +17,9 @@ await page.getByRole("tab", { name: "Create an account" }).click();
 await page.getByLabel("Your name").fill("Flow Tester");
 await page.getByLabel("Email").fill(email);
 await page.getByLabel("Password").fill("flowpass123");
-await page.getByLabel("Password").press("Enter");
+await page.getByLabel("Birth month").selectOption("3");
+await page.getByLabel("Birth year").fill("2008");
+await page.getByLabel("Birth year").press("Enter");
 await page.waitForURL(/\/projects\/new/, { timeout: 10000 }).catch(() => {});
 step("sign-up via Enter lands on the deep-linked page", page.url().endsWith("/projects/new"), page.url());
 

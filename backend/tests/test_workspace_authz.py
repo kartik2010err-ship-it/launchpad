@@ -391,6 +391,8 @@ def test_new_account_gets_a_personal_workspace(client):
             "email": "solo@example.edu",
             "password": "password1",
             "grade_level": 10,
+            "birth_month": 1,
+            "birth_year": 2008,
         },
     )
     assert response.status_code in (200, 201)

@@ -55,7 +55,7 @@ def outbox(monkeypatch) -> list[dict]:
 
 def _new_account(client: TestClient, password: str = "original-pass") -> str:
     email = f"reset.{uuid.uuid4().hex[:8]}@example.edu"
-    response = client.post("/auth/register", json={"name": "Rae Set", "email": email, "password": password})
+    response = client.post("/auth/register", json={"name": "Rae Set", "email": email, "password": password, "birth_month": 1, "birth_year": 2008})
     assert response.status_code == 201, response.text
     return email
 
@@ -175,7 +175,7 @@ def test_the_link_points_at_the_configured_site(client, outbox, monkeypatch):
 
 def test_html_email_escapes_the_name(client, outbox):
     email = f"xss.{uuid.uuid4().hex[:6]}@example.edu"
-    client.post("/auth/register", json={"name": "<script>alert(1)</script>", "email": email, "password": "password1"})
+    client.post("/auth/register", json={"name": "<script>alert(1)</script>", "email": email, "password": "password1", "birth_month": 1, "birth_year": 2008})
     client.post("/auth/forgot-password", json={"email": email})
     assert "<script>" not in outbox[0]["html"]
 

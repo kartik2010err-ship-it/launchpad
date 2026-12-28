@@ -131,6 +131,9 @@ export default function AppRail({ projectId, subtitle, children }: Props) {
 
       <div className="rail__foot">
         <div>{user?.name}</div>
+        <NavLink to="/account" className="rail__link rail__link--foot">
+          Account and privacy
+        </NavLink>
         <button
           className="btn btn--quiet btn--small mt-2"
           onClick={() => {

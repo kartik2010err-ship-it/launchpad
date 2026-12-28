@@ -128,6 +128,21 @@ export const api = {
   login: (email: string, password: string) => post<TokenResponse>("/auth/login", { email, password }),
   register: (payload: Record<string, unknown>) => post<TokenResponse>("/auth/register", payload),
   me: () => get<T.User>("/auth/me"),
+  /** Every stored record about the signed-in account, as a downloaded file. */
+  downloadMyData: async (): Promise<void> => {
+    const data = await get<unknown>("/auth/me/export");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "research-coach-my-data.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
+  deleteAccount: (password: string, confirm: string) =>
+    request<void>("/auth/delete-account", { method: "POST", body: JSON.stringify({ password, confirm }) }),
   forgotPassword: (email: string) => post<{ detail: string }>("/auth/forgot-password", { email }),
   resetPassword: (token: string, password: string) =>
     post<TokenResponse>("/auth/reset-password", { token, password }),

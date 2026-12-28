@@ -685,7 +685,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.reset:
-        run(reset=True)
+        from app.db.bootstrap import ResetRefused
+
+        try:
+            run(reset=True)
+        except ResetRefused as refused:
+            raise SystemExit(str(refused)) from None
     elif seed_if_empty():
         pass  # run() already printed the summary
     else:

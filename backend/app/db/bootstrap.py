@@ -17,11 +17,15 @@ boots on the request that woke it. So:
 
 Seeding only ever happens through ``seed_if_empty``, and only into a database
 with no accounts.
+
+The one function here that destroys data, ``reset_schema``, refuses to run
+against anything but a throwaway database: see ``reset_refusal``.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -31,7 +35,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import String, Text, inspect, text
+from sqlalchemy import URL, String, Text, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -47,6 +51,13 @@ BASELINE_REVISION = "0001"
 _ADVISORY_LOCK_ID = 74_023_118
 _lock = threading.Lock()
 _ready = False
+# Hosts that only ever serve a throwaway database: this machine, or the
+# docker-compose service named "db".
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "db"})
+
+
+class ResetRefused(RuntimeError):
+    """A wipe was aimed at a database that may hold real accounts."""
 
 
 class AppState(Base):
@@ -105,9 +116,46 @@ def prepare_database(force: bool = False) -> None:
             log.info("Empty database detected — seeded demo data.")
 
 
+def reset_refusal(url: URL, environment: str, allowed_database: str | None) -> str | None:
+    """Why wiping the database at ``url`` is refused, or None if it is allowed.
+
+    Allowed only for a throwaway database: SQLite, or Postgres on this machine
+    (the test suite, CI, docker-compose). Never in production or staging,
+    whatever else is set. A hosted database (Neon, anything remote) can be
+    wiped only by naming it: ``ALLOW_DATABASE_RESET=<database name>`` in the
+    environment of that one command. It is read from the real environment,
+    not from ``.env``, so a stray ``.env`` holding the production connection
+    string cannot turn a test run into a wipe.
+    """
+
+    if environment in {"production", "staging"}:
+        return f"this is the {environment} environment"
+    if url.get_backend_name() == "sqlite":
+        return None
+    if (url.host or "") in _LOCAL_HOSTS:
+        return None
+    if allowed_database and allowed_database == url.database:
+        return None
+    return (
+        f"{url.host} is not a local database. If you really mean to erase "
+        f"every account in it, run the command again with "
+        f"ALLOW_DATABASE_RESET={url.database}"
+    )
+
+
 def reset_schema() -> None:
     """Drop every table, including Alembic's bookkeeping, and rebuild from the
-    migrations. Destroys all data: for tests and an explicit ``--reset`` only."""
+    migrations. Destroys all data: for tests and an explicit ``--reset`` only.
+
+    Raises ``ResetRefused``, having changed nothing, unless the database is a
+    throwaway one (see ``reset_refusal``).
+    """
+
+    refusal = reset_refusal(
+        engine.url, get_settings().environment_name, os.environ.get("ALLOW_DATABASE_RESET")
+    )
+    if refusal:
+        raise ResetRefused(f"Refusing to wipe the database: {refusal}. Nothing was changed.")
 
     from app.models import registry as _models  # noqa: F401
 

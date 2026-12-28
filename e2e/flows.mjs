@@ -22,6 +22,7 @@ await page.getByLabel("Birth year").fill("2008");
 await page.getByLabel("Birth year").press("Enter");
 await page.waitForURL(/\/projects\/new/, { timeout: 10000 }).catch(() => {});
 step("sign-up via Enter lands on the deep-linked page", page.url().endsWith("/projects/new"), page.url());
+step("tab title follows the page after sign-up", (await page.title()) === "New project · Research Coach", await page.title());
 
 // 2. Create a project and run the interview
 await page.getByLabel("Project title or rough topic").fill("Salt and plant growth");
@@ -46,6 +47,11 @@ await page.goto(`${BASE}/projects/${pid}/analysis`);
 await page.waitForLoadState("networkidle");
 const hasScore = /\b\d{1,3}\b/.test(await page.locator("main, .main, #root").first().innerText());
 step("evaluation renders on analysis page", hasScore && errors.length === 0);
+
+// Client-side navigation (no reload) updates the tab title too.
+await page.getByRole("link", { name: "AI Research Assistant" }).first().click();
+await page.waitForURL(/assistant/, { timeout: 10000 }).catch(() => {});
+step("tab title is right after clicking through to the assistant", (await page.title()) === "AI Research Assistant · Research Coach", await page.title());
 
 // 3. Survives reload
 await page.reload();

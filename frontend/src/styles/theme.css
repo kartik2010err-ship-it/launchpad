@@ -2928,3 +2928,15 @@ textarea:focus {
 fieldset.field > legend {
   padding: 0;
 }
+
+.env-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 0.35rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  background: var(--warn);
+  color: var(--paper);
+  font-weight: 600;
+}

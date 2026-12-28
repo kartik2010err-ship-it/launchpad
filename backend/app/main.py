@@ -33,6 +33,7 @@ from app.api.routes import (
     workspaces,
 )
 from app.core.config import get_settings
+from app.core.monitoring import capture, init_monitoring
 from app.db.bootstrap import ensure_database_ready, prepare_database
 from app.db.session import engine
 
@@ -42,6 +43,7 @@ from app.models import registry as _models  # noqa: F401
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("research_coach")
 settings = get_settings()
+init_monitoring(settings)
 
 
 @asynccontextmanager
@@ -139,6 +141,7 @@ async def unhandled(request: Request, exc: Exception) -> JSONResponse:
 
     request_id = getattr(request.state, "request_id", "-")
     log.exception("Unhandled error on %s %s [%s]", request.method, request.url.path, request_id)
+    capture(exc)
     return JSONResponse(
         {"detail": f"Something went wrong on our side. Reference: {request_id}"},
         status_code=500,
@@ -175,6 +178,7 @@ def health() -> JSONResponse:
             "database": database,
             "config_problems": problems,
             "ai_provider": settings.ai_provider,
+            "environment": settings.environment_name,
             "version": settings.version,
         },
         status_code=200 if healthy else 503,

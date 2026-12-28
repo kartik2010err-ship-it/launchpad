@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     site_url: str = Field(default="", validation_alias=AliasChoices("SITE_URL", "VITE_SITE_URL"))
     password_reset_ttl_minutes: int = 60
 
+    # Error reporting (sentry.io). Empty means off: nothing is sent anywhere.
+    sentry_dsn: str = ""
+
     # Attempts allowed per client per window on sign-in, sign-up and join codes.
     auth_rate_limit: int = 10
     auth_rate_window_seconds: int = 300
@@ -64,9 +67,29 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
+        return self.environment_name == "production"
+
+    @property
+    def environment_name(self) -> str:
+        """production, staging, preview or development.
+
+        Set ENVIRONMENT explicitly for staging. Otherwise a Vercel production
+        deployment is production, any other Vercel deployment a preview, and
+        everything else local development.
+        """
+
         if self.environment:
-            return self.environment.lower() == "production"
-        return os.environ.get("VERCEL_ENV") == "production"
+            return self.environment.lower()
+        vercel_env = os.environ.get("VERCEL_ENV")
+        if vercel_env == "production":
+            return "production"
+        return "preview" if vercel_env else "development"
+
+    @property
+    def needs_real_infrastructure(self) -> bool:
+        """Production and staging hold real accounts: same safety checks for both."""
+
+        return self.environment_name in {"production", "staging"}
 
     @property
     def version(self) -> str:
@@ -103,7 +126,7 @@ class Settings(BaseSettings):
         directory, so every account would vanish on the next cold start.
         """
 
-        if not self.is_production:
+        if not self.needs_real_infrastructure:
             return []
         problems = []
         if self.secret_key == DEV_SECRET or len(self.secret_key) < 32:

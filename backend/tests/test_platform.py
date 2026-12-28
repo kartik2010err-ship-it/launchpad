@@ -248,3 +248,27 @@ def test_a_shared_classroom_address_gets_a_larger_budget(client, monkeypatch):
         for i in range(10)
     ]
     assert codes == [201] * 10
+
+
+def test_staging_gets_the_same_safety_checks_as_production():
+    problems = Settings(environment="staging", secret_key=DEV_SECRET, database_url="sqlite:///./x.db").config_problems()
+    assert any("SECRET_KEY" in p for p in problems) and any("DATABASE_URL" in p for p in problems)
+    ok = Settings(environment="staging", secret_key="s" * 40, database_url="postgresql://u:p@h/db")
+    assert ok.config_problems() == [] and ok.environment_name == "staging"
+
+
+@pytest.mark.parametrize(
+    ("explicit", "vercel_env", "expected"),
+    [("", "production", "production"), ("", "preview", "preview"), ("", None, "development"),
+     ("staging", "preview", "staging"), ("Production", None, "production")],
+)
+def test_environment_naming(monkeypatch, explicit, vercel_env, expected):
+    if vercel_env:
+        monkeypatch.setenv("VERCEL_ENV", vercel_env)
+    else:
+        monkeypatch.delenv("VERCEL_ENV", raising=False)
+    assert Settings(environment=explicit, _env_file=None).environment_name == expected
+
+
+def test_health_reports_its_environment(client):
+    assert client.get("/health").json()["environment"] in {"development", "preview", "staging", "production"}

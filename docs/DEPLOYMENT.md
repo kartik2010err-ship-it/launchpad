@@ -190,17 +190,101 @@ in Resend's **Emails** page.
 
 ---
 
+## Environment variables
+
+Set these in Vercel under **Settings → Environments → (environment) →
+Environment Variables**. Secrets are marked **Sensitive** there and never
+appear in the code or the browser. Variables starting with `VITE_` are built
+into the website, so **they must never hold a secret**.
+
+| Name | Used by | Production | Staging | Required | Notes |
+|---|---|---|---|---|---|
+| `DATABASE_URL` | API | Neon production (pooled URL) | Neon staging project (pooled URL) | Yes | Paste as Neon gives it. |
+| `SECRET_KEY` | API | random, 32+ chars | a **different** random value | Yes | Signs sign-in tokens. Changing it signs everyone out. |
+| `ENVIRONMENT` | API | (leave unset) | `staging` | Staging only | Production is detected automatically. |
+| `AI_PROVIDER` | API | `heuristic` | `heuristic` | No | `anthropic` also needs `ANTHROPIC_API_KEY` (paid per use). |
+| `ANTHROPIC_API_KEY` | API | only if AI is on | only if AI is on | No | Sensitive. |
+| `RESEND_API_KEY` | API | from Resend | optional | For emails | Sensitive. Without it password-reset emails are not sent. |
+| `EMAIL_FROM` | API | (default is fine) | | No | Default `Research Coach <no-reply@researchcoach.app>`. |
+| `SENTRY_DSN` | API | from Sentry | same DSN is fine | No | Turns on server error reports. |
+| `SEED_DEMO_DATA` | API | `true` today | `true` | No | Creates demo accounts in an *empty* database only. |
+| `AUTH_RATE_LIMIT` | API | `10` | | No | Failed sign-ins per account per 5 min (5x per network). |
+| `VITE_SITE_URL` | website + API | `https://www.researchcoach.app` | staging URL | Yes | Canonical link, sitemap and password-reset links. |
+| `VITE_ENVIRONMENT` | website | (leave unset) | `staging` | Staging only | Shows the "test copy" banner. |
+| `VITE_SENTRY_DSN` | website | from Sentry | same DSN is fine | No | Turns on browser error reports. |
+
+GitHub repository secrets (Settings → Secrets and variables → Actions):
+
+| Name | Used by | Notes |
+|---|---|---|
+| `BACKUP_DATABASE_URL` | nightly backup | Neon production **direct** URL (no `-pooler`). |
+| `BACKUP_PASSPHRASE` | nightly backup | Long random passphrase. Keep a copy outside GitHub: without it backups can't be opened. |
+
+## Staging
+
+Staging is a second copy of the site with its own empty database, so a change
+can be tried on the real hosting before students see it.
+
+1. **Database:** in Neon, create a **new project** `research-coach-staging`
+   in AWS US East 2 (Ohio), and cap its compute at 0.25 CU like production.
+   A separate project (rather than a branch of production) keeps student data
+   out of staging and gives staging its own free compute allowance.
+2. **Branch:** create a `staging` branch in GitHub from `main`.
+3. **Vercel:** Settings → Environments → **Preview** → add each staging
+   variable from the table above, choosing **Branch: `staging`** so it applies
+   only to that branch. Other previews keep using throwaway demo data.
+4. Push to `staging`. Its address stays the same every time:
+   `research-coach-git-staging-<your-team>.vercel.app` (Deployments shows it).
+   Vercel asks for your Vercel login before showing previews; that is expected.
+
+How a change ships: open its pull request **into `staging`**, merge, test on
+the staging address, then open a pull request from `staging` into `main`.
+Merging that deploys production.
+
+## Error monitoring (Sentry, free)
+
+1. Sign up at <https://sentry.io> (Developer plan, free: 5,000 errors/month, one
+   user).
+2. Create one project (platform: React). Copy its **DSN**.
+3. In Vercel, set `SENTRY_DSN` and `VITE_SENTRY_DSN` to that DSN for Production
+   (and Staging if you like), then redeploy.
+
+Reports never contain names, email addresses, IP addresses, request bodies,
+sign-in tokens or URL query strings; the scrubbing is covered by tests in
+`backend/tests/test_monitoring.py`. Errors are reported; performance tracing is
+off, which keeps usage inside the free plan.
+
+## Backups and restoring
+
+A GitHub Action (`.github/workflows/backup.yml`) dumps the production database
+every night at 08:17 UTC, encrypts it with your passphrase, and keeps each copy
+for 30 days under **Actions → Database backup → (a run) → Artifacts**. Add the
+two repository secrets above to turn it on, then run it once by hand (**Run
+workflow**) and check it succeeds.
+
+To restore (first into a scratch database, never straight over production):
+
+```bash
+gpg -d research-coach-<date>.dump.gpg > restore.dump          # asks for the passphrase
+createdb restore_check   # or create a new Neon branch/project to restore into
+pg_restore --no-owner --no-acl -d "<target database URL>" restore.dump
+```
+
+Check the restored data, then decide with care whether to copy anything back.
+Neon's own 6-hour restore window (Neon → Backup & Restore) is quicker for a
+mistake noticed the same morning.
+
 ## Everyday maintenance
 
 | Task | How |
 |---|---|
-| Ship a change | Push a branch and open a PR. CI runs backend tests on SQLite and Postgres, the frontend build, and browser checks. Vercel posts a preview URL. Merge to deploy. |
+| Ship a change | Push a branch and open a PR into `staging`. CI runs backend tests on SQLite and Postgres (including a check that migrations match the models), the frontend build, and browser checks. Merge, test on staging, then PR `staging` into `main` to deploy. |
 | Deployment fails in ~5 seconds with no build log | On the free Hobby plan, Vercel only builds commits whose **author** is the account owner; anyone else needs the paid Pro plan. Make sure commits are authored with your own GitHub email (`git config user.email`). The newest commit on a branch is the one that counts, so one commit by you on top unblocks it. |
 | Roll back | Vercel → Deployments → pick the last good one → **Promote to Production**. Instant, no rebuild. |
 | See errors | Vercel → project → **Logs**. Every request is logged with method, path, status, duration and a request id. Users see "Reference: <id>" on errors, so search the logs for it. |
 | Uptime monitoring | Optional. If you add a free monitor (UptimeRobot, Better Stack) on `https://<domain>/api/health`, check **at most once an hour**: every check wakes the database for ~5 minutes, and frequent checks alone can use a large share of Neon's free compute hours. It returns 503 when the database is unreachable or configuration is missing. |
 | Check free-tier usage | Vercel → **Usage**; Neon → **Billing → Usage**. Both pause rather than bill when a limit is reached. |
-| Back up the database | Neon keeps a 6-hour restore window on Free. For anything longer, run `pg_dump "$NEON_DIRECT_URL" > backup-$(date +%F).sql` on a schedule you trust. |
+| Back up the database | Automatic nightly, see "Backups and restoring". Before a risky migration, also run the backup workflow by hand. |
 | Change the database | Edit the SQLAlchemy model, then in `backend/` run `alembic revision --autogenerate -m "what changed"` and **read the generated file**: autogenerate cannot tell a rename from a drop-and-add. Commit it with the model change. CI fails if a model and the migrations disagree. On deploy, the first request applies pending migrations under a lock. For anything that rewrites or removes data, take a backup first and test the migration on the staging database. |
 
 ## Running locally

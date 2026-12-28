@@ -1,0 +1,63 @@
+name: Database backup
+
+# Nightly encrypted copy of the production database, kept for 30 days.
+# Neon's free plan can only restore the last 6 hours; this covers the rest.
+#
+# Needs two repository secrets (Settings -> Secrets and variables -> Actions):
+#   BACKUP_DATABASE_URL  Neon's *direct* connection string (no "-pooler")
+#   BACKUP_PASSPHRASE    a long random passphrase; keep a copy somewhere safe,
+#                        because without it the backups cannot be opened
+# Until both exist, the job does nothing. Restoring: see docs/DEPLOYMENT.md.
+
+on:
+  schedule:
+    - cron: "17 8 * * *" # 08:17 UTC daily, a quiet hour for US schools
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "Backup secrets are not set; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dump and encrypt
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          # pg_dump from the matching major version runs in Docker, so a Neon
+          # upgrade never leaves the runner's client too old.
+          docker run --rm -e DATABASE_URL postgres:17-alpine \
+            sh -c 'pg_dump --no-owner --no-acl --format=custom "$DATABASE_URL"' \
+            > research-coach.dump
+          test -s research-coach.dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 \
+            --output "research-coach-$stamp.dump.gpg" research-coach.dump 3<<<"$PASSPHRASE"
+          shred -u research-coach.dump
+          ls -l "research-coach-$stamp.dump.gpg"
+
+      - name: Keep for 30 days
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-coach-db-${{ env.STAMP }}
+          path: research-coach-*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

@@ -1,293 +1,203 @@
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Gauge, Pill } from "../components/ui";
-import { Meter, Stat, StatusPill } from "../components/workspace-ui";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import Molecule from "../poster/Molecule";
+import { prefersReducedMotion } from "../poster/motion";
 
 /**
- * The signed-out home page. Reuses the real Gauge/Meter/StatusPill/Stat
- * components for the previews below rather than screenshots, so the mockups
- * never drift out of sync with what the product actually looks like.
+ * The signed-out home page: the Poster design at full volume. Every line
+ * below describes something the app does today; nothing here is a mock-up
+ * of data or a feature that isn't built.
  */
+
+const PROMISE =
+  "Research Coach interviews you about your idea, tells you honestly how ready it is, and walks you from a rough question to a poster and a judge interview. It never flatters, and it never pretends to know what it doesn't.";
+
+const JOURNEY = [
+  { title: "Sharpen the question", body: "An interview that pushes back on vague answers, and a scored rewrite with its full revision history." },
+  { title: "Know what's known", body: "A novelty check against the projects that turn up at every fair, so you find out before a judge does." },
+  { title: "Commit to a prediction", body: "It asks why you expect what you expect, and won't accept a guess without a reason behind it." },
+  { title: "Design a fair test", body: "Variables, controls, units and trials, turned into a written research plan." },
+  { title: "Run it on schedule", body: "A timeline planned backwards from your fair date, with this week's tasks up front." },
+  { title: "Check it against the rubric", body: "An AzSEF-style rubric scored line by line, with each score marked as evidence or estimate." },
+  { title: "Show and defend it", body: "Section-by-section poster coaching, then practice with a mock judge who asks follow-ups." },
+];
+
+const FEATURES = [
+  "Research question coaching, with a full revision history",
+  "Novelty analysis against common fair archetypes",
+  "AzSEF-style rubric feedback, scored line by line",
+  "Competition-aware timeline planning",
+  "Poster layout and section-by-section support",
+  "Judge interview practice with a mock interviewer",
+  "A progress molecule that builds as you reach each milestone",
+];
+
+const CLUBS = [
+  "Create a workspace for a school, class or club, and invite people by link or join code",
+  "See every project's stage and progress in one table",
+  "An attention queue for who is behind, blocked or quiet",
+  "Leave feedback on a project without signing in as the student",
+  "Assign mentors and see their workload",
+];
+
+const HONESTY = [
+  { title: "Scores are capped by evidence", body: "A project that has answered four questions cannot score 80. Unassessed parts show as unscored, never as a guess." },
+  { title: "No invented sources", body: "No literature search is faked. When it can't know something, it says so in plain words." },
+  { title: "Safety is never delegated", body: "Whether a project might need approval comes from explicit rules, not a model's best guess." },
+];
+
+const START = "/sign-in?mode=up&intent=project";
+
+/** Sections spring in as they scroll into view. Without IntersectionObserver
+ *  or with reduced motion, everything is simply there. */
+function useReveal() {
+  useEffect(() => {
+    const items = Array.from(document.querySelectorAll<HTMLElement>(".pst [data-reveal]"));
+    if (typeof IntersectionObserver === "undefined" || prefersReducedMotion()) {
+      items.forEach((el) => el.classList.add("is-in"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            io.unobserve(entry.target);
+          }
+        }),
+      { rootMargin: "0px 0px -8% 0px" },
+    );
+    items.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+}
+
 export default function Landing() {
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const justDeleted = params.get("deleted") === "1";
-  const go = (path: string) => () => navigate(path);
+  // The hint only makes sense once the 3D is live, not over the still picture.
+  const [live, setLive] = useState(false);
+  useReveal();
 
   return (
-    <div className="landing">
+    <div className="pst">
       {justDeleted && (
-        <div className="landing__notice" role="status">
+        <div className="pst-notice" role="status">
           Your account and its data have been deleted.
         </div>
       )}
-      <nav className="landing__nav">
-        <div className="landing__nav-inner">
-          <a href="#top" className="landing__mark">
-            Research Coach
-          </a>
-          <div className="landing__nav-links">
-            <a href="#how-it-works">Features</a>
-            <a href="#for-students">For Students</a>
-            <a href="#for-clubs">For Schools &amp; Clubs</a>
-          </div>
-          <div className="landing__nav-actions">
-            <button className="btn btn--quiet btn--small" onClick={go("/sign-in")}>
-              Sign In
-            </button>
-            <button className="btn btn--small" onClick={go("/sign-in?mode=up")}>
-              Get Started
-            </button>
-          </div>
-        </div>
-      </nav>
-
-      {/* -------------------------------------------------------------- hero */}
-      <header id="top" className="landing__section">
-        <div className="landing__hero">
-          <div>
-            <span className="landing__kicker">Research mentoring, not answer generation</span>
-            <h1 className="landing__h1">
-              Turn a research idea into a competition-ready project.
-            </h1>
-            <p className="landing__lede">
-              Plan, evaluate, manage, and improve science fair projects with AI-powered
-              research coaching, competition timelines, rubric feedback, poster guidance,
-              and collaborative workspaces.
-            </p>
-            <div className="landing__cta-row">
-              <button className="btn btn--lg" onClick={go("/sign-in?mode=up&intent=project")}>
-                Start a Project
-              </button>
-              <button className="btn btn--lg btn--ghost" onClick={go("/sign-in?mode=up&intent=workspace")}>
-                Create a Workspace
-              </button>
-            </div>
-            <p className="landing__fineprint">
-              Free to start. No credit card. Works for a single student or an entire club.
-            </p>
-          </div>
-
-          <div>
-            <div className="mock-window">
-              <div className="mock-window__bar">
-                <span className="mock-window__dot" />
-                <span className="mock-window__dot" />
-                <span className="mock-window__dot" />
-                <span className="mock-window__title">research-coach — readiness</span>
-              </div>
-              <div className="mock-window__body">
-                <div className="row row--between mb-3">
-                  <strong className="text-sm">Coral bleaching signatures</strong>
-                  <StatusPill status="needs_attention" />
-                </div>
-                <Gauge label="Research question" value={71} animate={false} />
-                <div style={{ height: 10 }} />
-                <Gauge label="Methodology" value={64} animate={false} />
-                <div style={{ height: 10 }} />
-                <Gauge
-                  label="Poster"
-                  value={0}
-                  basis="not_yet_assessable"
-                  animate={false}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+      <header className="pst-top">
+        <Link to="/" className="pst-wordmark">
+          <span className="brand__mark" aria-hidden="true" />
+          Research Coach
+        </Link>
+        <Link className="pst-signin" to="/sign-in">
+          Sign in
+        </Link>
       </header>
 
-      {/* -------------------------------------------------------- how it works */}
-      <section id="how-it-works" className="landing__section landing__section--sunk">
-        <span className="landing__kicker">How it works</span>
-        <h2 style={{ marginBottom: "2.2rem", maxWidth: "36ch" }}>
-          Four stages, the same ones a good mentor would walk you through.
-        </h2>
-        <div className="steps">
-          <div className="step">
-            <span className="step__num">01</span>
-            <div className="step__title">Start with an idea</div>
-            <p className="step__text">
-              Enter a research question or engineering problem — rough is fine. An
-              adaptive interview turns it into something testable.
-            </p>
-          </div>
-          <div className="step">
-            <span className="step__num">02</span>
-            <div className="step__title">Improve your project</div>
-            <p className="step__text">
-              Get targeted follow-up questions, a novelty check against common fair
-              archetypes, and methodology feedback graded against real rubric criteria.
-            </p>
-          </div>
-          <div className="step">
-            <span className="step__num">03</span>
-            <div className="step__title">Build a plan</div>
-            <p className="step__text">
-              Generate a competition-aware timeline, milestone by milestone, plus a
-              forms checklist and a full research plan draft.
-            </p>
-          </div>
-          <div className="step">
-            <span className="step__num">04</span>
-            <div className="step__title">Prepare to compete</div>
-            <p className="step__text">
-              Get poster layout guidance, graph recommendations, a mock judge
-              interview, and interview-readiness coaching.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------ students */}
-      <section id="for-students" className="landing__section">
-        <div className="feature-split">
-          <div>
-            <span className="landing__kicker">For students</span>
-            <h2 className="mb-4">
-              A mentor that pushes back, on your own schedule.
-            </h2>
-            <p style={{ color: "var(--ink-soft)", maxWidth: "44ch" }}>
-              The tool never tells you a weak project is great. It shows you exactly
-              where the gaps are and what a judge would ask.
-            </p>
-            <ul className="feature-list">
-              <li>Research question coaching, with a full revision history</li>
-              <li>Novelty analysis against common fair archetypes</li>
-              <li>AzSEF-style rubric feedback, scored line by line</li>
-              <li>Competition-aware timeline planning</li>
-              <li>Experiment and research notebook tracking</li>
-              <li>Poster layout and section-by-section support</li>
-              <li>Judge interview practice with a mock interviewer</li>
-            </ul>
-          </div>
-          <div className="feature-split__art">
-            <div className="feature-art-card">
-              <div className="row row--between mb-3">
-                <span className="faint">Novelty check</span>
-                <Pill tone="warn">Incremental</Pill>
-              </div>
-              <p className="text-base mb-4">
-                This is a well-executed version of a common project type. A judge who
-                has seen this before will ask what makes your angle different.
-              </p>
-              <div className="row row--between mb-2">
-                <span className="faint">Methodology</span>
-              </div>
-              <Meter percent={64} />
-              <div className="row row--between mt-3">
-                <span className="faint">Feasibility</span>
-              </div>
-              <Meter percent={82} />
+      <main>
+        <section className="pst-hero">
+          <h1 className="pst-giant">
+            Build
+            <br />
+            your idea
+            <br />
+            into science.
+          </h1>
+          <Molecule
+            className="pst-stage"
+            variant="hero"
+            onReady={() => setLive(true)}
+            label="A toy molecule of seven atoms, one for each stage of a research project"
+          />
+          <div className="pst-hero__side">
+            <p>{PROMISE}</p>
+            <div className="pst-hero__actions">
+              <Link className="pst-btn" to={START}>
+                Start a project
+              </Link>
+              {live && <span className="pst-tip">Drag the molecule. Poke it.</span>}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* --------------------------------------------------------------- clubs */}
-      <section id="for-clubs" className="landing__section landing__section--sunk">
-        <div className="feature-split is-reversed">
-          <div className="feature-split__art">
-            <div className="feature-art-card">
-              <div className="mock-stat-row">
-                <Stat value={18} label="Active projects" tone="accent" />
-                <Stat value={12} label="On track" tone="ok" />
-                <Stat value={4} label="Need attention" tone="attention" />
-                <Stat value={2} label="Deadlines near" tone="risk" />
-              </div>
-              <div className="mock-row">
-                <div className="mock-row__name">
-                  <div className="mock-row__title">Maya Patel — Coral bleaching signatures</div>
-                  <div className="mock-row__sub">Environmental science · AzSEF</div>
-                </div>
-                <div className="mock-row__meter">
-                  <Meter percent={71} />
-                </div>
-                <StatusPill status="on_track" />
-              </div>
-              <div className="mock-row">
-                <div className="mock-row__name">
-                  <div className="mock-row__title">Daniel Okafor — Battery efficiency</div>
-                  <div className="mock-row__sub">Physics · AzSEF</div>
-                </div>
-                <div className="mock-row__meter">
-                  <Meter percent={58} />
-                </div>
-                <StatusPill status="at_risk" />
-              </div>
-              <div className="mock-row">
-                <div className="mock-row__name">
-                  <div className="mock-row__title">Sarah Kim — Ceramic water filtration</div>
-                  <div className="mock-row__sub">Engineering · AzSEF</div>
-                </div>
-                <div className="mock-row__meter">
-                  <Meter percent={48} />
-                </div>
-                <StatusPill status="blocked" />
-              </div>
+        <section className="pst-steps" aria-labelledby="steps-title">
+          <h2 id="steps-title" className="pst-big" data-reveal>
+            Seven atoms. One project.
+          </h2>
+          <p className="pst-lede" data-reveal>
+            Each milestone you reach adds an atom to your project's molecule.
+          </p>
+          <div className="pst-steps__grid">
+            {JOURNEY.map((step, i) => (
+              <article key={step.title} className="pst-card" data-reveal>
+                <span className="pst-card__n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <h3>{step.title}</h3>
+                <p>{step.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="pst-white" aria-labelledby="kit-title">
+          <div className="pst-cols">
+            <div>
+              <h2 id="kit-title" className="pst-big" data-reveal>
+                What's in the kit
+              </h2>
+              <ul className="pst-list">
+                {FEATURES.map((f) => (
+                  <li key={f} data-reveal>
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="pst-honest">
+              {HONESTY.map((h) => (
+                <article key={h.title} className="pst-sticker" data-reveal>
+                  <h3>{h.title}</h3>
+                  <p>{h.body}</p>
+                </article>
+              ))}
             </div>
           </div>
-          <div>
-            <span className="landing__kicker">For clubs, schools &amp; mentors</span>
-            <h2 className="mb-4">
-              One place to see every project in your club.
-            </h2>
-            <p style={{ color: "var(--ink-soft)", maxWidth: "44ch" }}>
-              Create a workspace for a school, class, club, or competition team.
-              Authority lives with the workspace, not the person — the same student
-              can lead one team and just be a member of another.
-            </p>
-            <ul className="feature-list">
-              <li>Create a school, class, club, or research workspace</li>
-              <li>Invite students and mentors by link or join code</li>
-              <li>See every project's status, readiness and stage in one table</li>
-              <li>Get an attention queue: who is behind, blocked, or quiet</li>
-              <li>Leave feedback directly on a project without logging in as the student</li>
-              <li>Assign mentors and track their workload</li>
-              <li>Watch readiness trend across the whole group before a deadline</li>
-            </ul>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      {/* --------------------------------------------------------- competitions */}
-      <section className="landing__section landing__section--tight">
-        <span className="landing__kicker">Competition support</span>
-        <h2 style={{ marginBottom: "0.7rem", maxWidth: "38ch" }}>
-          Built around how fairs like AzSEF actually score projects.
-        </h2>
-        <p style={{ color: "var(--ink-soft)", maxWidth: "58ch" }}>
-          Timelines, milestone checklists, and rubric projections are structured around
-          common science-fair formats such as AzSEF and ISEF-style judging criteria,
-          so the work you do here maps onto what a judge will actually ask.
-        </p>
-        <p className="disclaimer-note">
-          Research Coach is an independent planning and coaching tool. It is not
-          affiliated with, endorsed by, or officially connected to AzSEF, ISEF, or any
-          competition organizer. Always confirm requirements against your fair's
-          official rules.
-        </p>
-      </section>
+        <section className="pst-clubs" aria-labelledby="clubs-title">
+          <h2 id="clubs-title" className="pst-big" data-reveal>
+            Running a club?
+          </h2>
+          <ul>
+            {CLUBS.map((c) => (
+              <li key={c} data-reveal>
+                {c}
+              </li>
+            ))}
+          </ul>
+          <Link className="pst-btn pst-btn--outline" to="/sign-in?mode=up&intent=workspace">
+            Set up a workspace
+          </Link>
+        </section>
 
-      {/* -------------------------------------------------------------- final */}
-      <section className="landing__final">
-        <h2>Ready to start your research project?</h2>
-        <p>
-          Bring a rough idea or a half-finished draft. The first thing this tool does
-          is interview you about it.
-        </p>
-        <div className="landing__cta-row">
-          <button className="btn btn--lg" onClick={go("/sign-in?mode=up&intent=project")}>
-            Start a Project
-          </button>
-          <button className="btn btn--lg btn--ghost" onClick={go("/sign-in?mode=up&intent=workspace")}>
-            Create a Workspace
-          </button>
-        </div>
-      </section>
+        <section className="pst-end">
+          <h2 className="pst-giant" data-reveal>
+            Go make something real.
+          </h2>
+          <Link className="pst-btn pst-btn--ink" to={START}>
+            Create a free account
+          </Link>
+        </section>
+      </main>
 
-      <footer className="landing__footer">
-        Research Coach — a research mentoring tool. Not affiliated with AzSEF or ISEF. ·{" "}
-        <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+      <footer className="pst-foot">
+        <span>Research Coach. Not affiliated with AzSEF or ISEF.</span>
+        <span>
+          <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+        </span>
       </footer>
     </div>
   );

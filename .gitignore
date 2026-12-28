@@ -6,6 +6,7 @@ __pycache__/
 .venv/
 node_modules/
 dist/
+dist-previews/
 .pytest_cache/
 tsconfig.tsbuildinfo
 .claude/worktrees/

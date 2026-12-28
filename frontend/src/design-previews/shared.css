@@ -1,0 +1,16 @@
+/* The 3D canvas and its static stand-in fill whatever box holds them. */
+.scene-canvas,
+.scene-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene-canvas {
+  display: block;
+  transition: opacity 1.2s ease;
+}
+.scene-fallback {
+  display: grid;
+  place-items: center;
+}

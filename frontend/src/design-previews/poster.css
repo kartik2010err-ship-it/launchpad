@@ -1,0 +1,292 @@
+/* Direction: Poster. A science-fair poster turned up loud: sunflower yellow,
+   ink, electric blue and white in full-width bands. Bouncy, springy motion. */
+
+.pst {
+  --yellow: #ffd23f;
+  --ink: #121212;
+  --blue: #1e5bff;
+  --paper: #ffffff;
+  --field: var(--yellow);
+  --text: var(--ink);
+  background: var(--field);
+  color: var(--text);
+  font: 17px/1.55 "Archivo", system-ui, sans-serif;
+  font-variation-settings: "wdth" 100;
+  overflow-x: clip;
+}
+@media (prefers-color-scheme: dark) {
+  /* The same poster at night: ink ground, yellow type. */
+  .pst {
+    --field: #121212;
+    --text: #ffd23f;
+    --paper: #1b1b1b;
+  }
+}
+.pst * {
+  box-sizing: border-box;
+}
+.pst a {
+  color: inherit;
+}
+.pst h1,
+.pst h2,
+.pst h3 {
+  margin: 0;
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+}
+.pst-giant {
+  font-size: clamp(3.4rem, 10vw, 9.5rem);
+}
+.pst-big {
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+}
+.pst h3 {
+  font-size: 1.35rem;
+  line-height: 1.05;
+  margin-bottom: 0.5rem;
+}
+
+.pst-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px clamp(16px, 3vw, 36px);
+  border-bottom: 4px solid var(--text);
+}
+.pst-wordmark {
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  font-size: 1.2rem;
+}
+.pst-signin {
+  font-weight: 800;
+  text-decoration: none;
+  border: 3px solid var(--text);
+  padding: 8px 16px;
+  border-radius: 999px;
+}
+
+.pst-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas: "title stage" "side stage";
+  gap: 0 clamp(16px, 3vw, 40px);
+  padding: clamp(24px, 5vh, 56px) clamp(16px, 3vw, 36px) clamp(40px, 8vh, 90px);
+  min-height: calc(100vh - 66px);
+}
+.pst-hero .pst-giant {
+  grid-area: title;
+  font-size: clamp(3.2rem, 7.4vw, 7.2rem);
+}
+.pst-stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 520px;
+}
+.pst-stage .scene-fallback svg {
+  width: 80%;
+}
+.pst-hero__side {
+  grid-area: side;
+  align-self: end;
+  max-width: 34em;
+}
+.pst-hero__side p {
+  font-size: 1.12rem;
+  margin: 1.6rem 0;
+}
+.pst-tip {
+  display: inline-block;
+  margin-left: 18px;
+  font-weight: 700;
+}
+
+.pst-btn {
+  display: inline-block;
+  padding: 16px 30px;
+  background: var(--blue);
+  color: #fff !important;
+  font-weight: 900;
+  font-variation-settings: "wdth" 115;
+  text-decoration: none;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transition: transform 0.35s cubic-bezier(0.34, 1.8, 0.5, 1), box-shadow 0.35s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+.pst-btn:hover {
+  transform: translate(-2px, -2px) rotate(-1.5deg);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.pst-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.pst-btn--ink {
+  background: var(--ink);
+  border-color: var(--yellow);
+  box-shadow: 5px 5px 0 var(--yellow);
+}
+.pst a:focus-visible {
+  outline: 4px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.pst-steps {
+  background: var(--blue);
+  color: #fff;
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+}
+.pst-steps__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  margin-top: 48px;
+}
+.pst-card {
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  padding: 24px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  .pst-card {
+    color: #f3f3f3;
+  }
+}
+.pst-card p {
+  margin: 0;
+}
+.pst-card:nth-child(3n + 2) {
+  transform: rotate(-1.2deg);
+}
+.pst-card:nth-child(3n) {
+  transform: rotate(1deg);
+}
+
+.pst-white {
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+}
+@media (prefers-color-scheme: dark) {
+  .pst-white {
+    color: #f3f3f3;
+  }
+}
+.pst-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+}
+.pst-list {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+  font-weight: 700;
+}
+.pst-list li {
+  padding: 14px 0;
+  border-bottom: 3px solid currentColor;
+}
+.pst-honest {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+.pst-sticker {
+  background: var(--yellow);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px 999px 999px 26px;
+  padding: 26px 30px;
+}
+.pst-sticker:nth-child(2) {
+  background: var(--blue);
+  color: #fff;
+  transform: rotate(2deg);
+}
+.pst-sticker p {
+  margin: 0;
+}
+
+.pst-clubs {
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+  border-top: 4px solid var(--text);
+}
+.pst-clubs ul {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pst-clubs li {
+  border: 3px solid var(--text);
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-weight: 700;
+}
+
+.pst-end {
+  background: var(--ink);
+  color: var(--yellow);
+  padding: clamp(80px, 16vh, 160px) clamp(16px, 3vw, 36px);
+}
+.pst-end .pst-giant {
+  margin-bottom: 2.2rem;
+}
+.pst-foot {
+  background: var(--ink);
+  color: #d8d8d8;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 24px clamp(16px, 3vw, 36px);
+  font-size: 0.88rem;
+}
+
+/* Things arrive with a spring. */
+.pst [data-reveal] {
+  opacity: 0;
+  transform: translateY(40px) scale(0.94);
+  transition: opacity 0.5s ease, transform 0.75s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.pst [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+.pst-card[data-reveal].is-in:nth-child(3n + 2) {
+  transform: rotate(-1.2deg);
+}
+.pst-card[data-reveal].is-in:nth-child(3n) {
+  transform: rotate(1deg);
+}
+
+@media (max-width: 860px) {
+  .pst-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "stage" "side";
+  }
+  .pst-stage {
+    min-height: 340px;
+  }
+  .pst-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pst [data-reveal],
+  .pst-btn {
+    transition: none;
+  }
+}

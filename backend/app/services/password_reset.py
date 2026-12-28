@@ -12,6 +12,7 @@ The rules, all enforced here rather than in the route:
 from __future__ import annotations
 
 import hashlib
+import os
 import html
 import secrets
 from datetime import timedelta, timezone
@@ -34,9 +35,22 @@ def _hash(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def _site() -> str:
+    """Where reset links point. Never the request's Host header: a caller
+    controls that, and could send a victim a link to their own site."""
+
+    configured = get_settings().site_url.strip().rstrip("/")
+    if configured:
+        return configured
+    # Previews have no SITE_URL; Vercel gives each one its branch address.
+    branch = os.environ.get("VERCEL_BRANCH_URL", "").strip().rstrip("/")
+    if branch:
+        return branch if branch.startswith("http") else f"https://{branch}"
+    return "http://localhost:5173"
+
+
 def reset_link(raw_token: str) -> str:
-    base = get_settings().site_url.rstrip("/") or "http://localhost:5173"
-    return f"{base}/reset-password?token={raw_token}"
+    return f"{_site()}/reset-password?token={raw_token}"
 
 
 def request_reset(db: Session, user: User) -> bool:

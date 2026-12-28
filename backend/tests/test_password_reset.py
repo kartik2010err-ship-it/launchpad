@@ -173,6 +173,22 @@ def test_the_link_points_at_the_configured_site(client, outbox, monkeypatch):
     assert "evil.example" not in outbox[0]["text"]
 
 
+def test_a_preview_link_points_at_that_preview(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "site_url", "")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "research-coach-git-some-branch-team.vercel.app")
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    assert "https://research-coach-git-some-branch-team.vercel.app/reset-password?token=" in outbox[0]["text"]
+
+
+def test_the_configured_site_wins_over_the_preview_address(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "site_url", "https://www.researchcoach.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "research-coach-git-main-team.vercel.app")
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    assert "https://www.researchcoach.app/reset-password?token=" in outbox[0]["text"]
+
+
 def test_html_email_escapes_the_name(client, outbox):
     email = f"xss.{uuid.uuid4().hex[:6]}@example.edu"
     client.post("/auth/register", json={"name": "<script>alert(1)</script>", "email": email, "password": "password1", "birth_month": 1, "birth_year": 2008})

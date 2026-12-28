@@ -14,3 +14,25 @@
   display: grid;
   place-items: center;
 }
+
+/* The molecule's wrapper and its hover label. */
+.molecule {
+  position: relative;
+}
+.molecule .scene-fallback svg {
+  width: min(80%, 420px);
+  height: auto;
+}
+.molecule__tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 46px));
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border: 2px solid #151515;
+  border-radius: 999px;
+  background: #ffd23f;
+  color: #151515;
+  font: 800 14px/1 "Archivo", system-ui, sans-serif;
+  box-shadow: 3px 3px 0 #151515;
+}

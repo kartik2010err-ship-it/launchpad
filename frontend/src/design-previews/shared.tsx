@@ -70,7 +70,10 @@ export function Scene({
         })
         .catch(() => setMode("static"));
     // Let the first paint (text, buttons) happen before any 3D work.
-    const idle = (window as any).requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 120));
+    // Wait for a quiet moment, but never long: with another scene already
+    // animating, the browser may never be fully idle.
+    const ric = (window as any).requestIdleCallback as ((fn: () => void, o: { timeout: number }) => number) | undefined;
+    const idle = (fn: () => void) => (ric ? ric(fn, { timeout: 400 }) : setTimeout(fn, 60));
     idle(start);
     return () => {
       cancelled = true;

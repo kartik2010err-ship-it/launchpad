@@ -1,0 +1,493 @@
+/* Poster, inside the app: calm neutral ground, ink type, yellow as the one
+   accent. Yellow is a fill with ink text on it, never text on a light
+   ground (1.4:1). Blue text only sits on white or the neutral ground
+   (4.7:1 or better), never on yellow (3.6:1). */
+
+.ap {
+  --bg: #f1f1ec;
+  --surface: #ffffff;
+  --surface-2: #f7f7f3;
+  --ink: #141414;
+  --muted: #5b5b57;
+  --line: #dcdcd5;
+  --edge: #141414;
+  --yellow: #ffd23f;
+  --on-yellow: #141414;
+  --yellow-soft: #fff1b8;
+  --blue: #1e5bff;
+  --blue-text: #1e5bff;
+  --on-blue: #ffffff;
+  --flag: #b42318;
+  --flag-soft: #fde8e6;
+  --ok: #1f7a45;
+  --ok-soft: #e3f4ea;
+  --warn-soft: #fff1b8;
+  --hard: 3px 3px 0 #141414;
+  --radius: 18px;
+  color-scheme: light;
+}
+.ap.is-dark {
+  --bg: #0f0f0f;
+  --surface: #191919;
+  --surface-2: #212121;
+  --ink: #f2f2ee;
+  --muted: #a3a39c;
+  --line: #2f2f2c;
+  --edge: #f2f2ee;
+  --yellow-soft: #352d0c;
+  --blue-text: #8aaaff;
+  --flag: #ff8a80;
+  --flag-soft: #35140f;
+  --ok: #6fd39a;
+  --ok-soft: #10291b;
+  --warn-soft: #352d0c;
+  --hard: 3px 3px 0 #000000;
+  color-scheme: dark;
+}
+
+.ap {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 "Archivo", system-ui, sans-serif;
+  font-variation-settings: "wdth" 100;
+}
+.ap *,
+.ap *::before,
+.ap *::after {
+  box-sizing: border-box;
+}
+/* Zero specificity, so a component's own colour (yellow buttons with ink
+   text, for one) always wins over the plain-link default. */
+:where(.ap) a {
+  color: inherit;
+}
+.ap :focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.ap.is-dark :focus-visible {
+  outline-color: var(--yellow);
+}
+.ap h1,
+.ap h2,
+.ap h3 {
+  margin: 0;
+  font-variation-settings: "wdth" 112;
+  letter-spacing: -0.01em;
+}
+.ap h1 {
+  font-size: clamp(1.9rem, 3.4vw, 2.7rem);
+  font-weight: 850;
+  line-height: 1.02;
+}
+.ap h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.ap h3 {
+  font-size: 1rem;
+  font-weight: 750;
+}
+.ap p {
+  margin: 0;
+}
+.ap .muted {
+  color: var(--muted);
+}
+.ap .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Shell: sidebar on desktop; top bar, drawer and tab bar on phones. */
+.ap-shell {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.ap-side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 20px 14px 24px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ap-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px 14px;
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  font-size: 1.05rem;
+  text-decoration: none;
+}
+.ap-brand__mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--yellow);
+  border: 2px solid var(--edge);
+  box-shadow: 8px -6px 0 -4px var(--blue), -7px 7px 0 -5px var(--edge);
+  flex: none;
+}
+.ap-project {
+  margin: 0 4px 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.ap-project small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+.ap-group summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 10px 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  border-radius: 8px;
+}
+.ap-group summary::-webkit-details-marker {
+  display: none;
+}
+.ap-group summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s;
+}
+.ap-group:not([open]) summary::after {
+  transform: rotate(-45deg);
+}
+.ap-nav {
+  display: grid;
+  gap: 2px;
+}
+.ap-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-weight: 550;
+}
+.ap-nav a:hover {
+  background: var(--surface-2);
+}
+.ap-nav a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 750;
+}
+.ap-nav a[aria-disabled="true"] {
+  color: var(--muted);
+}
+.ap-new {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--on-yellow);
+  border: 1.5px solid var(--edge);
+}
+.ap-side__foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ap-main {
+  min-width: 0;
+  padding: 28px clamp(16px, 3vw, 44px) 64px;
+}
+.ap-mock {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ap-topbar,
+.ap-tabs,
+.ap-drawer,
+.ap-scrim {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .ap-shell {
+    display: block;
+  }
+  .ap-side--desktop {
+    display: none;
+  }
+  .ap-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 8px 12px 8px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .ap-topbar .ap-brand {
+    padding: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .ap-topbar .ap-brand span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ap-main {
+    padding: 20px 16px 110px;
+  }
+  .ap-tabs {
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .ap-tabs a {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 0.78rem;
+    font-weight: 650;
+    color: var(--muted);
+  }
+  .ap-tabs a[aria-current="page"] {
+    color: var(--ink);
+  }
+  .ap-tabs a[aria-current="page"] .ap-tab__icon {
+    background: var(--yellow);
+    border-color: var(--edge);
+  }
+  .ap-tab__icon {
+    width: 40px;
+    height: 26px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    display: grid;
+    place-items: center;
+  }
+  .ap-tab__icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .ap.is-dark .ap-tabs a[aria-current="page"] .ap-tab__icon {
+    color: var(--on-yellow);
+    border-color: var(--yellow);
+  }
+  .ap-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .ap-drawer {
+    position: fixed;
+    z-index: 31;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(86vw, 340px);
+    height: auto;
+    border-right: 2px solid var(--edge);
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.25);
+  }
+  .ap.has-drawer .ap-scrim,
+  .ap.has-drawer .ap-drawer {
+    display: flex;
+  }
+  .ap-drawer .ap-brand {
+    padding: 0;
+    font-size: 0.98rem;
+    white-space: nowrap;
+  }
+  .ap-drawer__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 0 8px;
+  }
+}
+
+/* ---- Buttons. */
+.ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 2px solid var(--edge);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.34, 1.8, 0.5, 1), box-shadow 0.25s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+.ap-btn--primary {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  border-color: #141414;
+  box-shadow: var(--hard);
+}
+.ap.is-dark .ap-btn--primary {
+  border-color: var(--yellow);
+}
+.ap-btn--primary:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 #141414;
+}
+.ap-btn--primary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 #141414;
+}
+.ap-btn--quiet {
+  border-color: var(--line);
+}
+.ap-btn--small {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+.ap-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+/* ---- Cards and pieces. */
+.ap-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(18px, 2vw, 24px);
+}
+.ap-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ap-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.ap-pill--flag {
+  background: var(--flag-soft);
+  border-color: transparent;
+  color: var(--flag);
+}
+.ap-pill--warn {
+  background: var(--yellow-soft);
+  border-color: transparent;
+}
+.ap-pill--ok {
+  background: var(--ok-soft);
+  border-color: transparent;
+  color: var(--ok);
+}
+.ap-pill--yellow {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  border-color: #141414;
+}
+.ap-callout {
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  border: 2px solid #141414;
+}
+.ap-callout h2 {
+  font-size: 1rem;
+  margin-bottom: 4px;
+}
+.ap-callout--warn {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  box-shadow: var(--hard);
+}
+.ap.is-dark .ap-callout--warn {
+  border-color: var(--yellow);
+}
+.ap-callout--flag {
+  background: var(--flag-soft);
+  border-color: var(--flag);
+}
+.ap-callout--flag h2 {
+  color: var(--flag);
+}
+.ap-callout ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.ap-meter {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--edge);
+  overflow: hidden;
+}
+.ap-meter span {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
+  border-right: 1.5px solid #141414;
+}

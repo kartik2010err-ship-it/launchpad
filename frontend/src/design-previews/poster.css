@@ -14,14 +14,6 @@
   font-variation-settings: "wdth" 100;
   overflow-x: clip;
 }
-@media (prefers-color-scheme: dark) {
-  /* The same poster at night: ink ground, yellow type. */
-  .pst {
-    --field: #121212;
-    --text: #ffd23f;
-    --paper: #1b1b1b;
-  }
-}
 .pst * {
   box-sizing: border-box;
 }
@@ -72,8 +64,8 @@
 .pst-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas: "title stage" "side stage";
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: "title ." "side .";
   gap: 0 clamp(16px, 3vw, 40px);
   padding: clamp(24px, 5vh, 56px) clamp(16px, 3vw, 36px) clamp(40px, 8vh, 90px);
   min-height: calc(100vh - 66px);
@@ -82,13 +74,25 @@
   grid-area: title;
   font-size: clamp(3.2rem, 7.4vw, 7.2rem);
 }
+/* On wide screens the 3D canvas fills the whole hero, edge to edge, behind
+   the words; the scene places the molecule in the right half. Nothing can
+   be clipped by a box narrower than the screen. */
 .pst-stage {
-  grid-area: stage;
-  position: relative;
-  min-height: 520px;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
-.pst-stage .scene-fallback svg {
-  width: 80%;
+.pst-stage .scene-fallback {
+  justify-items: end;
+  padding-right: 6vw;
+}
+.pst-hero > :not(.pst-stage) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.pst-hero a {
+  pointer-events: auto;
 }
 .pst-hero__side {
   grid-area: side;
@@ -155,11 +159,6 @@
   padding: 24px;
   box-shadow: 6px 6px 0 var(--ink);
 }
-@media (prefers-color-scheme: dark) {
-  .pst-card {
-    color: #f3f3f3;
-  }
-}
 .pst-card p {
   margin: 0;
 }
@@ -174,11 +173,6 @@
   background: var(--paper);
   color: var(--ink);
   padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
-}
-@media (prefers-color-scheme: dark) {
-  .pst-white {
-    color: #f3f3f3;
-  }
 }
 .pst-cols {
   display: grid;
@@ -276,9 +270,18 @@
   .pst-hero {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "title" "stage" "side";
+    min-height: 0;
   }
   .pst-stage {
-    min-height: 340px;
+    grid-area: stage;
+    position: relative;
+    inset: auto;
+    height: min(110vw, 460px);
+    margin: 0 calc(-1 * clamp(16px, 3vw, 36px));
+  }
+  .pst-stage .scene-fallback {
+    justify-items: center;
+    padding: 0;
   }
   .pst-cols {
     grid-template-columns: minmax(0, 1fr);

@@ -35,16 +35,8 @@ from app.core.config import get_settings
 from app.db.bootstrap import ensure_database_ready, prepare_database
 from app.db.session import engine
 
-# Import models so metadata is populated before create_all.
-from app.models import project as _project_models  # noqa: F401
-from app.models import workspace_org as _workspace_org_models  # noqa: F401
-from app.models import workspace as _workspace_models  # noqa: F401
-from app.models import team as _team_models  # noqa: F401
-from app.models import outreach as _outreach_models  # noqa: F401
-from app.models import library as _library_models  # noqa: F401
-from app.models import assistant as _assistant_models  # noqa: F401
-from app.models import historical as _historical_models  # noqa: F401
-from app.models import security as _security_models  # noqa: F401
+# Every model must be imported before the schema is prepared.
+from app.models import registry as _models  # noqa: F401
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("research_coach")

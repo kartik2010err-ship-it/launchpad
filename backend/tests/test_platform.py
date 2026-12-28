@@ -12,7 +12,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import DEV_SECRET, Settings, get_settings
-from app.db.bootstrap import _stored_fingerprint, prepare_database, schema_fingerprint
 from app.main import app
 from app.seed import run as seed_run
 
@@ -185,19 +184,6 @@ def test_an_unhandled_error_returns_json_with_a_reference(monkeypatch):
     response = TestClient(app, raise_server_exceptions=False).get("/competitions")
     assert response.status_code == 500
     assert "Reference:" in response.json()["detail"]
-
-
-def test_bootstrap_records_the_schema_and_skips_on_the_next_cold_start(monkeypatch):
-    prepare_database(force=True)
-    assert _stored_fingerprint() == schema_fingerprint()
-
-    from app.db import bootstrap
-
-    def must_not_run(*_a, **_k):
-        raise AssertionError("an unchanged schema should not be re-synced")
-
-    monkeypatch.setattr(bootstrap, "sync_columns", must_not_run)
-    prepare_database()  # unchanged models: one query, no sync
 
 
 # --------------------------------------------------------------------------- #

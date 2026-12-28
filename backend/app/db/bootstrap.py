@@ -1,40 +1,48 @@
-"""Bring the database to the shape the models expect, once per process.
+"""Bring the database to the latest migration, once per process.
 
-This used to run in a startup hook. On serverless hosting there is no reliable
-"startup": every cold instance boots on the request that woke it, and a hook
-that inspects every table adds a few dozen round trips to that request. So:
+Schema changes are Alembic migrations in ``backend/migrations/versions``.
+There is no reliable "startup" on serverless hosting: every cold instance
+boots on the request that woke it. So:
 
-* ``ensure_database_ready()`` runs the preparation lazily, on the first request
-  a process serves, and remembers that it succeeded. A failure is not
-  remembered, so the next request tries again rather than the instance staying
-  broken until it is recycled.
-* The preparation records a fingerprint of the mapped schema. A cold start
-  whose models match the fingerprint costs one query; only a deploy that
-  actually changed the models pays for ``create_all`` and the column sync.
+* ``ensure_database_ready()`` runs on the first request a process serves and
+  remembers success. A failure is not remembered, so the next request tries
+  again instead of the instance staying broken until it is recycled.
+* A database already at the newest revision costs one query: the revision
+  is read and compared, and nothing else happens.
+* A database created before Alembic was adopted (it has tables but no
+  ``alembic_version``) is stamped at the baseline revision, which is that
+  schema exactly, and then upgraded. Nothing is rebuilt or dropped.
+* Concurrent cold starts on Postgres take an advisory lock, so two
+  instances never migrate or seed at the same time.
 
-The guarantee from before is unchanged: nothing here drops or rewrites data.
-Seeding only ever happens through ``seed_if_empty``.
+Seeding only ever happens through ``seed_if_empty``, and only into a database
+with no accounts.
 """
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
-from sqlalchemy import String, Text, select, text
+from alembic import command
+from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from sqlalchemy import String, Text, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.config import get_settings
-from app.db.migrations import missing_columns, sync_columns
-from app.db.session import Base, SessionLocal, engine
+from app.db.session import Base, engine
 
 log = logging.getLogger(__name__)
 
-_FINGERPRINT_KEY = "schema_fingerprint"
+MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
+# The revision that describes the schema as it was before migrations existed.
+BASELINE_REVISION = "0001"
 # Arbitrary constant; identifies this app's lock among any others on the server.
 _ADVISORY_LOCK_ID = 74_023_118
 _lock = threading.Lock()
@@ -50,62 +58,71 @@ class AppState(Base):
     value: Mapped[str] = mapped_column(Text)
 
 
-def schema_fingerprint() -> str:
-    """Hash of every mapped table and column. Changes when a model does."""
+def alembic_config(connection=None) -> Config:
+    """Alembic's configuration, built in code so no ini file is needed at runtime."""
 
-    parts = sorted(
-        f"{table.name}.{column.name}:{column.type}"
-        for table in Base.metadata.sorted_tables
-        for column in table.columns
-    )
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    if connection is not None:
+        config.attributes["connection"] = connection
+    return config
 
 
-def _stored_fingerprint() -> str | None:
+def head_revision() -> str:
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
+
+
+def current_revision() -> str | None:
     try:
-        with SessionLocal() as db:
-            return db.scalar(select(AppState.value).where(AppState.key == _FINGERPRINT_KEY))
+        with engine.connect() as connection:
+            return MigrationContext.configure(connection).get_current_revision()
     except SQLAlchemyError:
-        # No app_state table yet: a fresh database, or one from before this
-        # module existed. Either way the full preparation has to run.
         return None
 
 
+def migrate_to_head() -> None:
+    """Apply every pending migration. Never drops data."""
+
+    with _exclusive(), engine.begin() as connection:
+        config = alembic_config(connection)
+        revision = MigrationContext.configure(connection).get_current_revision()
+        if revision is None and inspect(connection).has_table("users"):
+            log.info("Database predates migrations; stamping it at baseline %s", BASELINE_REVISION)
+            command.stamp(config, BASELINE_REVISION)
+        command.upgrade(config, "head")
+
+
 def prepare_database(force: bool = False) -> None:
-    """Create missing tables and columns, then seed a never-used database."""
+    """Migrate to the newest revision, then seed a never-used database."""
 
-    current = schema_fingerprint()
-    if not force and _stored_fingerprint() == current:
+    if not force and current_revision() == head_revision():
         return
+    migrate_to_head()
+    if get_settings().seed_demo_data:
+        from app.seed import seed_if_empty
 
-    with _exclusive():
-        Base.metadata.create_all(bind=engine)
-        added = sync_columns(engine, Base.metadata)
-        if added:
-            log.info("Schema migration added %d column(s): %s", len(added), ", ".join(added))
+        if seed_if_empty():
+            log.info("Empty database detected — seeded demo data.")
 
-        if get_settings().seed_demo_data:
-            from app.seed import seed_if_empty
 
-            if seed_if_empty():
-                log.info("Empty database detected — seeded demo data.")
+def reset_schema() -> None:
+    """Drop every table, including Alembic's bookkeeping, and rebuild from the
+    migrations. Destroys all data: for tests and an explicit ``--reset`` only."""
 
-        # Only remember a schema that fully arrived. If a column could not be
-        # added, every cold start keeps retrying (and logging) until it is.
-        if missing_columns(engine, Base.metadata):
-            return
-        with SessionLocal() as db:
-            db.merge(AppState(key=_FINGERPRINT_KEY, value=current))
-            db.commit()
+    from app.models import registry as _models  # noqa: F401
+
+    Base.metadata.drop_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    migrate_to_head()
 
 
 @contextmanager
 def _exclusive() -> Iterator[None]:
-    """Serialize preparation across instances that cold-start together.
+    """Serialize migration across instances that cold-start together.
 
-    Two instances woken by the same burst of traffic would otherwise both find
-    an empty database and both try to seed it. Postgres has a lock for exactly
-    this; SQLite is single-process here and needs none.
+    Postgres has a lock for exactly this; SQLite is single-process here and
+    needs none.
     """
 
     if engine.dialect.name != "postgresql":
@@ -113,10 +130,12 @@ def _exclusive() -> Iterator[None]:
         return
     with engine.connect() as connection:
         connection.execute(text("SELECT pg_advisory_lock(:k)"), {"k": _ADVISORY_LOCK_ID})
+        connection.commit()
         try:
             yield
         finally:
             connection.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _ADVISORY_LOCK_ID})
+            connection.commit()
 
 
 def ensure_database_ready() -> None:

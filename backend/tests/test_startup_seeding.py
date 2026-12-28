@@ -14,7 +14,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.db.session import Base, SessionLocal, engine
+from app.db.bootstrap import reset_schema
+from app.db.session import SessionLocal
 from app.main import app, on_startup
 from app.models.project import Project, User
 from app.models.workspace import NotebookEntry
@@ -158,8 +159,7 @@ def test_startup_does_not_reseed_when_data_exists():
 def test_empty_database_is_seeded_on_first_run():
     """The behaviour we did not want to lose: a fresh install comes up usable."""
 
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    reset_schema()
     assert database_is_empty() is True
     assert _count(User) == 0
 
@@ -184,8 +184,7 @@ def test_seed_run_without_reset_does_not_drop():
     than on run() being safe to repeat.)
     """
 
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    reset_schema()
     with SessionLocal() as db:
         db.add(
             User(

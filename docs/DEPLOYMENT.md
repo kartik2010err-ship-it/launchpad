@@ -201,7 +201,7 @@ in Resend's **Emails** page.
 | Uptime monitoring | Optional. If you add a free monitor (UptimeRobot, Better Stack) on `https://<domain>/api/health`, check **at most once an hour**: every check wakes the database for ~5 minutes, and frequent checks alone can use a large share of Neon's free compute hours. It returns 503 when the database is unreachable or configuration is missing. |
 | Check free-tier usage | Vercel → **Usage**; Neon → **Billing → Usage**. Both pause rather than bill when a limit is reached. |
 | Back up the database | Neon keeps a 6-hour restore window on Free. For anything longer, run `pg_dump "$NEON_DIRECT_URL" > backup-$(date +%F).sql` on a schedule you trust. |
-| Add a column | Add it to the SQLAlchemy model. On the next deploy, the first request adds the column. Renames, type changes and drops are **not** automatic; write those as SQL and run them against a backup first. |
+| Change the database | Edit the SQLAlchemy model, then in `backend/` run `alembic revision --autogenerate -m "what changed"` and **read the generated file**: autogenerate cannot tell a rename from a drop-and-add. Commit it with the model change. CI fails if a model and the migrations disagree. On deploy, the first request applies pending migrations under a lock. For anything that rewrites or removes data, take a backup first and test the migration on the staging database. |
 
 ## Running locally
 

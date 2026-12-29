@@ -110,3 +110,27 @@ def test_a_database_at_the_latest_revision_does_no_work(monkeypatch):
 
     monkeypatch.setattr(bootstrap, "migrate_to_head", must_not_run)
     bootstrap.prepare_database()
+
+
+def test_a_database_newer_than_this_code_is_left_alone(monkeypatch, caplog):
+    """After a rollback to an older deployment, or when an older preview shares
+    the preview database with a newer one, the database is already at a
+    revision this code has never heard of. Starting up must not fail."""
+
+    bootstrap.migrate_to_head()
+    head = bootstrap.head_revision()
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE alembic_version SET version_num = '9999_from_the_future'"))
+    try:
+
+        def must_not_run():
+            raise AssertionError("a database newer than the code must not be migrated")
+
+        monkeypatch.setattr(bootstrap, "migrate_to_head", must_not_run)
+        with caplog.at_level("WARNING"):
+            bootstrap.prepare_database()
+        assert "newer than this code" in caplog.text
+        assert bootstrap.current_revision() == "9999_from_the_future"
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE alembic_version SET version_num = :head"), {"head": head})

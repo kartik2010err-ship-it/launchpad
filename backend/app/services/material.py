@@ -52,23 +52,102 @@ def _pearson(xs: list[float], ys: list[float]) -> tuple[float, float] | None:
     return sxy / math.sqrt(sxx * syy), sxy / sxx
 
 
-def _outliers(points: list[tuple[str, float]], group_means: dict[str, float]) -> list[dict]:
-    """Readings unusually far from their own group's mean: beyond 1.5 x IQR of
-    those distances (needs at least 5 readings). Judging each reading against
-    its group, not the pooled data, stops a genuinely different group from
-    being flagged as a set of outliers."""
-    if len(points) < 5:
-        return []
-    residuals = [(x, v, v - group_means[x]) for x, v in points]
-    values = sorted(r for _, _, r in residuals)
-    half = len(values) // 2
-    q1 = median(values[:half])
-    q3 = median(values[half + (len(values) % 2):])
-    spread = q3 - q1
-    if spread == 0:
-        return []
-    low, high = q1 - 1.5 * spread, q3 + 1.5 * spread
-    return [{"x": x, "value": v} for x, v, r in residuals if r < low or r > high][:5]
+def _incomplete_beta(a: float, b: float, x: float) -> float:
+    """Regularized incomplete beta I_x(a, b), by continued fraction (Numerical Recipes 6.4)."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1.0 - _incomplete_beta(b, a, 1.0 - x)
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)) / a
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    result = d
+    for m in range(1, 300):
+        for numerator in (
+            m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+            -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1)),
+        ):
+            d = 1.0 + numerator * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + numerator / c
+            c = c if abs(c) > tiny else tiny
+            result *= c * d
+        if abs(c * d - 1.0) < 1e-12:
+            break
+    return front * result
+
+
+def welch_test(a: dict, b: dict) -> dict | None:
+    """Welch's two-sample t-test from each group's mean, SD and n. Two-sided p.
+    None when either group has fewer than 2 readings or neither group varies."""
+    if a["n"] < 2 or b["n"] < 2 or a["sd"] is None or b["sd"] is None:
+        return None
+    va, vb = a["sd"] ** 2 / a["n"], b["sd"] ** 2 / b["n"]
+    if va + vb == 0:
+        return None
+    t = (a["mean"] - b["mean"]) / math.sqrt(va + vb)
+    df = (va + vb) ** 2 / ((va**2 / (a["n"] - 1) if va else 0.0) + (vb**2 / (b["n"] - 1) if vb else 0.0))
+    p = _incomplete_beta(df / 2, 0.5, df / (df + t * t))
+    return {"t": t, "df": df, "p": min(1.0, max(0.0, p))}
+
+
+def _stands_apart(groups: OrderedDict[str, list[float]], overall_range: float) -> list[dict]:
+    """In a group of 3 or more, a reading far from the rest of its own group: at
+    least 3 times the spread of the others away from their median, and a visible
+    share (15%) of the whole graph's range. Works for the small groups students
+    actually have, where a 1.5 x IQR rule can't flag anything."""
+    found = []
+    if overall_range <= 0:
+        return found
+    for x, vals in groups.items():
+        if len(vals) < 3:
+            continue
+        best = None
+        for i, v in enumerate(vals):
+            rest = vals[:i] + vals[i + 1:]
+            gap = abs(v - median(rest))
+            if gap >= 3 * (max(rest) - min(rest)) and gap >= 0.15 * overall_range:
+                if best is None or gap > best[0]:
+                    best = (gap, i)
+        if best is not None:
+            i = best[1]
+            rest = vals[:i] + vals[i + 1:]
+            found.append({"x": x, "value": vals[i], "others": rest[:6], "mean_with": mean(vals), "mean_without": mean(rest)})
+    return found
+
+
+def _outliers(points: list[tuple[str, float]], groups: OrderedDict[str, list[float]]) -> list[dict]:
+    """Readings that stand apart from their own group (see _stands_apart), plus
+    readings unusually far from their group's mean across the whole graph: beyond
+    1.5 x IQR of those distances (needs at least 5 readings). Judging each reading
+    against its own group stops a genuinely different group from being flagged as
+    a set of outliers."""
+    values_all = [v for _, v in points]
+    found = _stands_apart(groups, max(values_all) - min(values_all)) if values_all else []
+    if len(points) >= 5:
+        group_means = {x: mean(vals) for x, vals in groups.items()}
+        residuals = sorted(v - group_means[x] for x, v in points)
+        half = len(residuals) // 2
+        q1 = median(residuals[:half])
+        q3 = median(residuals[half + (len(residuals) % 2):])
+        spread = q3 - q1
+        if spread > 0:
+            low, high = q1 - 1.5 * spread, q3 + 1.5 * spread
+            seen = {(o["x"], o["value"]) for o in found}
+            for x, v in points:
+                r = v - group_means[x]
+                if (r < low or r > high) and (x, v) not in seen:
+                    seen.add((x, v))
+                    vals = list(groups[x])
+                    vals.remove(v)
+                    found.append({
+                        "x": x, "value": v, "others": vals[:6], "mean_with": group_means[x],
+                        "mean_without": mean(vals) if vals else None,
+                    })
+    return found[:5]
 
 
 def summarize_graph(graph: ProjectGraph) -> dict:
@@ -133,7 +212,14 @@ def summarize_graph(graph: ProjectGraph) -> dict:
                 "min": min(v for _, v in points),
                 "max": max(v for _, v in points),
                 "trend": trend,
-                "outliers": _outliers(points, {g["x"]: g["mean"] for g in stats}),
+                "outliers": _outliers(points, groups),
+                # Only for exactly two groups: with more, comparing the highest with the
+                # lowest overstates the difference, and the test to use is different.
+                "comparison": (
+                    dict(welch_test(highest, lowest), a=highest["x"], b=lowest["x"], test="welch")
+                    if len(stats) == 2 and welch_test(highest, lowest) is not None
+                    else None
+                ),
             }
         )
 

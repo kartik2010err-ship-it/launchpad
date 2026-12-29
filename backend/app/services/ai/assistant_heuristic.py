@@ -743,9 +743,10 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         body, follow_ups, guides = _REDIRECT_DEFAULT
         return AssistantReply(reply=body, follow_ups=follow_ups, guide_ids=guides)
 
-    # 2. Something the student attached (a graph, a bookmark, a passage).
+    # 2. Something the student attached (a graph, a bookmark, a passage), but only when
+    #    the question is about it. "How many plants do I need?" gets the normal answer.
     material = (context or {}).get("attachment")
-    if material:
+    if material and refers_to_material(text, material):
         return _about_material(text, material, context)
 
     # 3. Context-driven intents.
@@ -770,7 +771,10 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         # The question is part of the answer, so there are no one-tap follow-ups.
         return AssistantReply(reply=best.body(note), follow_ups=[], guide_ids=best.guide_ids)
 
-    # 5. Nothing matched. Say so honestly rather than improvising.
+    # 5. Nothing matched. With something attached, the question is most likely about
+    #    it; otherwise say so honestly rather than improvising.
+    if material:
+        return _about_material(text, material, context)
     return _fallback(text, context)
 
 
@@ -875,6 +879,65 @@ def _fallback(text: str, context: dict | None) -> AssistantReply:
 # --------------------------------------------------------------------------- #
 
 
+_GRAPH_NOUNS = r"graph|chart|plot|figure|data|dataset|results?|numbers|readings?|values|trials|groups|bars|points|line|trend|outliers?|means|averages|spread|error bars"
+_TEXT_NOUNS = (r"paper|article|study|passage|abstract|excerpt|source|bookmark|link|text|page|findings?|results?|"
+               r"authors|researchers|conclusion|conclusions")
+# Words a graph's own labels often use that are also everyday question words.
+_COMMON_LABELS = {"score", "scores", "time", "value", "values", "data", "result", "results", "count", "number",
+                  "trial", "trials", "group", "height", "mass", "length", "size", "day", "days", "week", "weeks"}
+
+
+def refers_to_material(text: str, material: dict) -> bool:
+    """Is this question about the attached graph, bookmark or passage?
+
+    Yes when it points at it ("this graph", "the paper", "what did they find?",
+    "is this significant?", "about this") or names something in it (a group or
+    column on the graph, the source's title). A general methods question asked
+    with something attached is answered normally."""
+    lowered = text.lower()
+    is_graph = material.get("kind") == "graph"
+    nouns = _GRAPH_NOUNS if is_graph else _TEXT_NOUNS
+    core = r"graph|chart|plot|figure|data|dataset|readings|groups|bars|trend|spread|outliers?" if is_graph else (
+        r"paper|article|study|passage|abstract|excerpt|source|bookmark|link|authors|researchers|findings")
+    mine = r"graph|chart|plot|figure|data|dataset|results|readings" if is_graph else r"bookmark|link"
+    patterns = [
+        rf"\b(?:this|that|these|those|attached|above)\s+(?:\w+\s+)?(?:{nouns})\b",
+        rf"\bthe\s+(?:{core})\b",
+        rf"\bmy\s+(?:{mine})\b",
+        r"\b(?:it|this|that|they|these)\s+(?:show|shows|say|says|mean|means|find|found|tell|tells|suggest|suggests|"
+        r"conclude|concluded|measure|measured|relate|relates|apply|applies|prove|proves|support|supports)\b",
+        r"\b(?:explain|summari[sz]e|interpret|describe|analy[sz]e|read|cite|reference|trust|check|evaluate)\s+"
+        r"(?:it|this|that|them|these|those)\b",
+        r"^\s*(?:is|are|was|were|does|do|can)\s+(?:this|that|these|those)\b",
+        r"\babout\s+(?:this|it|that|these|them)\b",
+        # "Is the difference significant?" but not "the difference between mean and SD".
+        r"\b(?:is|are)\s+(?:it|they|the difference|the gap)\s+(?:statistically\s+)?(?:significant|real|reliable)\b",
+        r"\bthe (?:difference|gap)\b(?!\s+between)",
+    ]
+    if not is_graph:
+        patterns.append(r"\b(?:they|the authors|the researchers)\s+(?:\w+\s+)?(?:find|found|measure|measured|test|"
+                        r"tested|conclude|concluded|use|used|compare|compared|show|showed|do|did|change|changed)\b")
+    if any(re.search(p, lowered) for p in patterns):
+        return True
+
+    names: list[str] = []
+    title = (material.get("title") or "").strip()
+    if len(title.split()) >= 2:
+        names.append(title)
+    if is_graph:
+        names.append(material.get("x_label") or "")
+        for series in material.get("series") or []:
+            names.append(series.get("name") or "")
+            names.extend(str(g.get("x") or "") for g in series.get("groups") or [] if not material.get("numeric_x"))
+    for name in names:
+        name = name.strip().lower()
+        if len(name) < 3 or name in _COMMON_LABELS or name.replace(".", "").isdigit():
+            continue
+        if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", lowered):
+            return True
+    return False
+
+
 def _about_material(text: str, material: dict, context: dict | None) -> AssistantReply:
     kind = material.get("kind")
     if kind == "graph":
@@ -882,6 +945,10 @@ def _about_material(text: str, material: dict, context: dict | None) -> Assistan
     if kind == "bookmark" and not material.get("note"):
         return _about_bare_bookmark(material)
     return _about_text(text, material, context)
+
+
+# Fewer readings than this in a group, and the graph reply warns plainly about small samples.
+SMALL_GROUP = 5
 
 
 def _about_graph(text: str, g: dict) -> AssistantReply:
@@ -935,33 +1002,62 @@ def _about_graph(text: str, g: dict) -> AssistantReply:
     blocks.append("\n".join(f"- {b}" for b in bullets))
 
     first = usable[0]
+    name = first["name"]
+    each = f"{x_label} value" if numeric else "group"
     small = first["smallest_group_n"]
     if first["group_count"] > 1:
         if small == 1:
-            blocks.append(f"Each {x_label} has only one reading, so there's no way to see how much results vary. "
-                          "Repeated trials would let you add error bars and trust the differences more.")
+            blocks.append(f"Each {each} has only one reading, so there's no way to see how much results vary. "
+                          "Repeated trials would let you add error bars and see whether a difference holds up.")
             add_guide("repeated-trials")
-            questions.append(f"How many trials did you run for each {x_label}, and why that many?")
-        elif small < 3:
-            blocks.append(f"Some groups have only {small} readings. Three or more per group makes the spread easier to trust.")
+            questions.append(f"How many trials did you run for each {each}, and why that many?")
+        elif small < SMALL_GROUP:
+            few = f"only {small} readings in each group" if all(
+                g["n"] == small for g in first.get("groups", [])) else f"as few as {small} readings in a group"
+            blocks.append(f"**Small samples:** {name} has {few}. With this few, one unusual reading can move a mean "
+                          "a lot, and a gap between groups this size can easily come from chance. Treat it as a "
+                          "hint to test further, not a result.")
             add_guide("sample-size")
-            questions.append(f"How many trials did you run for each {x_label}, and why that many?")
-        else:
-            hi, lo = first["highest"], first["lowest"]
-            if hi["sd"] is not None and lo["sd"] is not None and hi["x"] != lo["x"]:
-                if hi["mean"] - hi["sd"] <= lo["mean"] + lo["sd"]:
-                    blocks.append("The spread (±1 SD) of the highest and lowest groups overlaps, "
-                                  "so that difference may not be reliable yet.")
-                else:
-                    blocks.append("The highest and lowest groups don't overlap within ±1 SD, a good sign the difference "
-                                  "is real. A statistical test would say how sure you can be.")
-                add_guide("error-bars")
+            questions.append(f"How many trials did you run for each {each}, and why that many?")
+
+        comparison = first.get("comparison")
+        if comparison:
+            p = comparison["p"]
+            shown = "p < 0.001" if p < 0.001 else f"p ≈ {p:.2f}" if p >= 0.01 else f"p ≈ {p:.3f}"
+            label = (lambda x: f"{x_label} = {x}") if numeric else (lambda x: x)
+            pair = f"{label(comparison['a'])} with {label(comparison['b'])}"
+            if p >= 0.05:
+                blocks.append(f"**How sure can you be?** A Welch's t-test comparing {pair} gives {shown}. That's "
+                              "above the usual 0.05 cut-off, so these readings can't show the difference is real "
+                              "yet: chance could explain it. More trials per group would tell you more.")
+            else:
+                caveat = (f" With so few readings, one unusual trial could change that, so check your method "
+                          "and report how many trials you ran.") if small < SMALL_GROUP else ""
+                blocks.append(f"**How sure can you be?** A Welch's t-test comparing {pair} gives {shown}. That's "
+                              f"below the usual 0.05 cut-off, so chance alone is an unlikely explanation.{caveat}")
+            add_guide("choosing-a-statistical-test")
+        elif first["group_count"] > 2 and small >= 2:
+            blocks.append("**How sure can you be?** With more than two groups, comparing just the highest with the "
+                          "lowest makes the gap look more certain than it is. A test across all the groups (often "
+                          "an ANOVA) is the usual next step.")
+            add_guide("choosing-a-statistical-test")
 
     outliers = first.get("outliers") or []
     if outliers:
         o = outliers[0]
-        blocks.append(f"**Possible outlier:** {fmt(o['value'])} {where(o['x'])}. Check your notebook for what was "
-                      "different about that trial. Don't delete it just because it looks odd.")
+        others = o.get("others") or []
+        if others:
+            listed = ", ".join(fmt(v) for v in others[:-1]) + (" and " if len(others) > 1 else "") + fmt(others[-1])
+            line = (f"**One reading stands apart:** {fmt(o['value'])} {where(o['x'])} is far from the other "
+                    f"readings there ({listed}).")
+        else:
+            line = f"**One reading stands apart:** {fmt(o['value'])} {where(o['x'])}."
+        if o.get("mean_without") is not None and others and len(others) < SMALL_GROUP:
+            line += (f" With so few readings it moves that mean a lot: {fmt(o['mean_with'])} with it, "
+                     f"{fmt(o['mean_without'])} without.")
+        line += (" Keep it in your data and check your notebook for what happened in that trial. If you find a "
+                 "clear cause, explain it in your write-up rather than quietly removing it.")
+        blocks.append(line)
         add_guide("outliers")
         questions.append(f"What happened in the trial that gave {fmt(o['value'])}?")
 

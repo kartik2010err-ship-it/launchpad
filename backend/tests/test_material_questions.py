@@ -102,14 +102,16 @@ def test_a_graph_summary_is_worked_out_from_the_rows() -> None:
 def test_outliers_use_the_interquartile_range() -> None:
     rows = [["a", "", str(v)] for v in (10, 11, 12, 11, 10, 12, 11, 48)]
     [series] = material.summarize_graph(_graph_row(rows))["series"]
-    assert series["outliers"] == [{"x": "a", "value": 48.0}]
+    [o] = series["outliers"]
+    assert (o["x"], o["value"]) == ("a", 48.0)
+    assert o["others"] == [10, 11, 12, 11, 10, 12]  # the first six of the rest, for the reply
     assert series["trend"] is None  # text x-axis: no straight-line trend
 
 
 def test_a_group_that_is_simply_different_is_not_an_outlier() -> None:
     rows = [["low", "", str(v)] for v in (10, 11, 12, 11)] + [["high", "", str(v)] for v in (50, 51, 49, 50, 30)]
     [series] = material.summarize_graph(_graph_row(rows))["series"]
-    assert series["outliers"] == [{"x": "high", "value": 30.0}]
+    assert [(o["x"], o["value"]) for o in series["outliers"]] == [("high", 30.0)]
 
 
 def test_a_passage_summary_quotes_findings_and_finds_numbers() -> None:
@@ -140,7 +142,7 @@ def test_asking_about_a_graph_answers_from_its_numbers() -> None:
     assert "highest at Mesh size (µm) = 50 (mean 126)" in body
     assert "lowest at Mesh size (µm) = 200 (mean 42)" in body
     assert "tends to fall" in body and "not proof" in body
-    assert "only 2 readings" in body
+    assert "**Small samples:**" in body and "as few as 2 readings in a group" in body
     assert "1 cells weren't numbers" in body
     assert "Questions a judge could ask" in body
     # The question remembers what it was about.

@@ -12,7 +12,7 @@ labelled as such, and nothing is counted or spent.
   the research plan. A failed call does not count.
 - **Site-wide cap:** before each request the app adds this month's spend to the
   most that request could cost. If that would pass `AI_MONTHLY_BUDGET_USD`
-  (default **$25**), the request is not sent.
+  (default **$10**), the request is not sent.
 - **Spend** is priced from the token counts the API reports back, and kept in
   the `ai_usage` table (who, which feature, model, tokens, cost). Deleting an
   account keeps its rows but removes the link to the person, so the month's

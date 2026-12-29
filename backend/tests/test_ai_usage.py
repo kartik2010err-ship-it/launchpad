@@ -69,7 +69,7 @@ class FakeAnthropic:
         return httpx.Response(200, json={"content": [{"type": "text", "text": REPLY}], "usage": self.usage})
 
 
-def ai_on(monkeypatch, fake: FakeAnthropic, *, limit: int = 40, budget: float = 25.0) -> None:
+def ai_on(monkeypatch, fake: FakeAnthropic, *, limit: int = 40, budget: float = 10.0) -> None:
     settings = get_settings()
     monkeypatch.setattr(settings, "ai_provider", "anthropic")
     monkeypatch.setattr(settings, "anthropic_api_key", "test-key")

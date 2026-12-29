@@ -55,10 +55,10 @@ const hasScore = /\b\d{1,3}\b/.test(await page.locator("main, .main, #root").fir
 step("evaluation renders on analysis page", hasScore && errors.length === 0);
 
 // Client-side navigation (no reload) updates the tab title too.
-await page.getByRole("link", { name: "AI Research Assistant" }).first().click();
+await page.getByRole("link", { name: "Research Assistant" }).first().click();
 await page.waitForURL(/assistant/, { timeout: 10000 }).catch(() => {});
-title = await titleAfter("AI Research Assistant · Research Coach");
-step("tab title is right after clicking through to the assistant", title === "AI Research Assistant · Research Coach", title);
+title = await titleAfter("Research Assistant · Research Coach");
+step("tab title is right after clicking through to the assistant", title === "Research Assistant · Research Coach", title);
 
 // 3. Survives reload
 await page.reload();

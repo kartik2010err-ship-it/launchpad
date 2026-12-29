@@ -72,6 +72,20 @@ await page.reload();
 await page.waitForLoadState("networkidle");
 step("still signed in after reload", page.url().includes(`/projects/${pid}`), page.url());
 
+// 3b. Weekly objectives on This Week
+await page.goto(`${BASE}/projects/${pid}`);
+const objective = page.locator(".objectives__add input");
+await objective.waitFor({ timeout: 10000 }).catch(() => {});
+await objective.fill("Label the pots");
+await objective.press("Enter");
+await page.getByText("Label the pots").waitFor({ timeout: 5000 }).catch(() => {});
+await page.locator(".objectives__list input[type=checkbox]").first().click();
+await page.getByText("1 of 1 done").waitFor({ timeout: 5000 }).catch(() => {});
+step("a weekly objective can be added and ticked", (await page.getByText("1 of 1 done").count()) > 0);
+await page.reload();
+await page.getByText("1 of 1 done").waitFor({ timeout: 10000 }).catch(() => {});
+step("the ticked objective is still there after reload", (await page.getByText("1 of 1 done").count()) > 0);
+
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));
 await page.goto(`${BASE}/projects/${pid}/rubric`);

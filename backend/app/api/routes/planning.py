@@ -1,17 +1,22 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_project
+from app.api.deps import current_user, get_editable_project, get_project
 from app.db.session import get_db
 from app.models.enums import TaskStatus
-from app.models.project import Project
+from app.models.progress import WeeklyObjective
+from app.models.project import Project, User
+
 from app.models.workspace import MentorComment, TimelineTask
 from app.schemas.project import (
+    WeeklyObjectiveCreate,
+    WeeklyObjectiveOut,
+    WeeklyObjectiveUpdate,
     ReadinessOut,
     TimelineOut,
     TimelineRequest,
@@ -188,3 +193,108 @@ def checklist(project: Project = Depends(get_project), db: Session = Depends(get
             }
         )
     return {"groups": groups, "disclaimer": DISCLAIMER}
+
+
+# --------------------------------------------------------------------------- #
+# Weekly objectives: the student's own goals for a week
+# --------------------------------------------------------------------------- #
+
+MAX_OBJECTIVES_PER_WEEK = 20
+
+
+def _monday(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def _objective(db: Session, project: Project, objective_id: int) -> WeeklyObjective:
+    objective = db.get(WeeklyObjective, objective_id)
+    if objective is None or objective.project_id != project.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Objective not found.")
+    return objective
+
+
+@router.get("/projects/{project_id}/objectives", response_model=list[WeeklyObjectiveOut])
+def list_objectives(
+    week: date | None = None,
+    start: date | None = None,
+    end: date | None = None,
+    project: Project = Depends(get_project),
+    db: Session = Depends(get_db),
+) -> list[WeeklyObjective]:
+    """One week (``week``, any day in it; default this week), or every week
+    starting between ``start`` and ``end`` for the calendar."""
+
+    query = select(WeeklyObjective).where(WeeklyObjective.project_id == project.id)
+    if start is not None or end is not None:
+        if start is None or end is None or end < start or (end - start).days > 120:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Give a start and end at most 120 days apart.")
+        query = query.where(WeeklyObjective.week_start >= _monday(start), WeeklyObjective.week_start <= end)
+    else:
+        query = query.where(WeeklyObjective.week_start == _monday(week or date.today()))
+    return list(db.scalars(query.order_by(WeeklyObjective.week_start, WeeklyObjective.id)))
+
+
+@router.post(
+    "/projects/{project_id}/objectives",
+    response_model=WeeklyObjectiveOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_objective(
+    payload: WeeklyObjectiveCreate,
+    project: Project = Depends(get_editable_project),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> WeeklyObjective:
+    week_start = _monday(payload.week_start)
+    count = len(
+        db.scalars(
+            select(WeeklyObjective.id).where(
+                WeeklyObjective.project_id == project.id, WeeklyObjective.week_start == week_start
+            )
+        ).all()
+    )
+    if count >= MAX_OBJECTIVES_PER_WEEK:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"A week can have at most {MAX_OBJECTIVES_PER_WEEK} objectives.",
+        )
+    objective = WeeklyObjective(
+        project_id=project.id, week_start=week_start, text=payload.text.strip(), created_by_id=user.id
+    )
+    db.add(objective)
+    db.commit()
+    db.refresh(objective)
+    return objective
+
+
+@router.patch("/projects/{project_id}/objectives/{objective_id}", response_model=WeeklyObjectiveOut)
+def update_objective(
+    objective_id: int,
+    payload: WeeklyObjectiveUpdate,
+    project: Project = Depends(get_editable_project),
+    db: Session = Depends(get_db),
+) -> WeeklyObjective:
+    from app.models.project import utcnow
+
+    objective = _objective(db, project, objective_id)
+    if payload.text is not None:
+        objective.text = payload.text.strip()
+    if payload.done is not None:
+        objective.done_at = (objective.done_at or utcnow()) if payload.done else None
+    db.commit()
+    db.refresh(objective)
+    return objective
+
+
+@router.delete(
+    "/projects/{project_id}/objectives/{objective_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
+def remove_objective(
+    objective_id: int,
+    project: Project = Depends(get_editable_project),
+    db: Session = Depends(get_db),
+) -> None:
+    db.delete(_objective(db, project, objective_id))
+    db.commit()

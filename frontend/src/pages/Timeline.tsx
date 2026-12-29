@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
+import ProjectCalendar from "../components/ProjectCalendar";
 import type { TaskStatus, TimelineTask } from "../api/types";
 import {
   Callout,
@@ -67,6 +68,7 @@ export default function TimelinePage() {
   const timeline = useAsync(() => api.getTimeline(project.id).catch(() => null), [project.id]);
   const competitions = useAsync(() => api.competitions(), []);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"list" | "calendar">("list");
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     competition_key: project.competition_key ?? "azsef",
@@ -216,7 +218,36 @@ export default function TimelinePage() {
             <p className="mb-0">{timeline.data.requirement_disclaimer}</p>
           </Callout>
 
-          {Object.entries(phases).map(([phase, tasks], index) => (
+          <div className="view-switch" role="group" aria-label="Show the schedule as">
+            <button
+              type="button"
+              className={`btn btn--small ${view === "list" ? "" : "btn--quiet"}`}
+              aria-pressed={view === "list"}
+              onClick={() => setView("list")}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              className={`btn btn--small ${view === "calendar" ? "" : "btn--quiet"}`}
+              aria-pressed={view === "calendar"}
+              onClick={() => setView("calendar")}
+            >
+              Calendar
+            </button>
+          </div>
+
+          {view === "calendar" && (
+            <ProjectCalendar
+              projectId={project.id}
+              tasks={timeline.data.tasks}
+              competitionDate={timeline.data.competition_date}
+              competitionName={timeline.data.competition_name}
+              schoolDeadline={project.school_deadline}
+            />
+          )}
+
+          {view === "list" && Object.entries(phases).map(([phase, tasks], index) => (
             <div key={phase} className="phase">
               <div className="phase__marker">{String(index + 1).padStart(2, "0")}</div>
               <div>

@@ -130,7 +130,7 @@ def me(user: User = Depends(current_user)) -> dict:
 
 RESET_SENT = (
     "If an account uses that email, we've sent a link to reset the password. "
-    "It expires in an hour. Check your spam folder if it doesn't arrive."
+    "It expires in an hour."
 )
 
 

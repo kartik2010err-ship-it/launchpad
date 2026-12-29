@@ -318,3 +318,81 @@ def test_deleting_a_conversation_removes_its_messages(client: TestClient) -> Non
     say(client, maya, conversation_id, "Why do I need a control?")
     assert client.delete(f"/assistant/conversations/{conversation_id}", headers=maya).status_code == 204
     assert client.get(f"/assistant/conversations/{conversation_id}", headers=maya).status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# Saying which engine answered: offline guidance vs a live AI model
+# --------------------------------------------------------------------------- #
+
+import json as _json  # noqa: E402
+
+import httpx  # noqa: E402
+
+from app.core.config import get_settings  # noqa: E402
+from app.services import research_assistant_service  # noqa: E402
+from app.services.ai.anthropic_provider import AnthropicProvider  # noqa: E402
+
+
+def _use_ai(monkeypatch, handler=None, key: str = "test-key") -> None:
+    """Answer with the AI provider, its HTTP calls served by ``handler``."""
+
+    monkeypatch.setattr(get_settings(), "anthropic_api_key", key)
+    client = httpx.Client(transport=httpx.MockTransport(handler or (lambda request: httpx.Response(500))))
+    provider = AnthropicProvider(client=client)
+    monkeypatch.setattr(research_assistant_service, "get_provider", lambda: provider)
+
+
+def _ai_says(text: str):
+    body = {"content": [{"type": "text", "text": text}]}
+    return lambda request: httpx.Response(200, json=body)
+
+
+def test_offline_replies_are_marked_offline(client: TestClient) -> None:
+    headers = auth(client, "ava@example.edu")
+    reply = say(client, headers, start(client, headers), "How do I pick a control group?")
+    assert reply["offline"] is True
+    assert reply["provider"] == "heuristic"
+
+
+def test_a_live_ai_reply_is_not_marked_offline(client: TestClient, monkeypatch) -> None:
+    answer = _json.dumps({"reply": "Start from what you will change.", "follow_ups": [], "guide_ids": []})
+    _use_ai(monkeypatch, _ai_says(answer))
+    headers = auth(client, "ava@example.edu")
+    reply = say(client, headers, start(client, headers), "How do I pick a control group?")
+    assert reply["content"] == "Start from what you will change."
+    assert reply["offline"] is False
+    assert reply["provider"] == "anthropic"
+
+
+def test_the_model_cannot_mark_its_own_reply_offline(client: TestClient, monkeypatch) -> None:
+    answer = _json.dumps({"reply": "Fine.", "follow_ups": [], "guide_ids": [], "offline": True})
+    _use_ai(monkeypatch, _ai_says(answer))
+    headers = auth(client, "ava@example.edu")
+    assert say(client, headers, start(client, headers), "Hello")["offline"] is False
+
+
+def test_a_failed_ai_call_is_labelled_offline_not_ai(client: TestClient, monkeypatch) -> None:
+    _use_ai(monkeypatch)  # every call returns HTTP 500
+    headers = auth(client, "ava@example.edu")
+    reply = say(client, headers, start(client, headers), "How do I pick a control group?")
+    assert reply["offline"] is True
+    assert reply["provider"] == "heuristic"
+
+
+def test_ai_selected_without_a_key_is_labelled_offline(client: TestClient, monkeypatch) -> None:
+    _use_ai(monkeypatch, key="")
+    headers = auth(client, "ava@example.edu")
+    reply = say(client, headers, start(client, headers), "How do I pick a control group?")
+    assert reply["offline"] is True
+
+
+def test_reopening_a_conversation_keeps_each_label(client: TestClient, monkeypatch) -> None:
+    headers = auth(client, "ava@example.edu")
+    conversation_id = start(client, headers)
+    say(client, headers, conversation_id, "First question")
+    answer = _json.dumps({"reply": "Live answer.", "follow_ups": [], "guide_ids": []})
+    _use_ai(monkeypatch, _ai_says(answer))
+    say(client, headers, conversation_id, "Second question")
+    messages = client.get(f"/assistant/conversations/{conversation_id}", headers=headers).json()["messages"]
+    labels = [(m["role"], m["offline"]) for m in messages]
+    assert labels == [("user", False), ("assistant", True), ("user", False), ("assistant", False)]

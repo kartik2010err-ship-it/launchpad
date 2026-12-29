@@ -45,8 +45,12 @@ export default function ForgotPassword() {
         {sent ? (
           <>
             <Callout tone="note">{sent}</Callout>
+            <p className="m-0">
+              <strong>Check your spam or junk folder.</strong> The email comes from no-reply@researchcoach.app
+              and can take a minute or two to arrive.
+            </p>
             <p className="faint m-0">
-              Didn't get it after a few minutes? Check that the address is the one you signed up with, then{" "}
+              Still nothing after a few minutes? Check that the address is the one you signed up with, then{" "}
               <button type="button" className="link-button" onClick={() => setSent(null)}>
                 try again
               </button>

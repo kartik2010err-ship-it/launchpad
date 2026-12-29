@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.main import app
-from app.models.project import utcnow
+from app.models.project import User, utcnow
 from app.models.security import PasswordResetToken, RateLimitHit
 from app.seed import run as seed_run
 from app.services import email as email_service
@@ -134,6 +134,39 @@ def test_asking_again_cancels_the_earlier_link(client, outbox):
     assert client.post("/auth/reset-password", json={"token": second, "password": "new-link-pass"}).status_code == 200
 
 
+def test_using_one_link_cancels_every_other_unused_link(client, outbox):
+    """Two links can be live at once, e.g. two requests racing each other.
+    The moment one is used, the other must stop working."""
+
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    used = _token_from(outbox[0])
+    spare = "spare-" + uuid.uuid4().hex
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email))
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=password_reset._hash(spare),
+                expires_at=utcnow() + timedelta(minutes=30),
+            )
+        )
+        db.commit()
+        user_id = user.id
+
+    assert client.post("/auth/reset-password", json={"token": used, "password": "chosen-pass"}).status_code == 200
+
+    with SessionLocal() as db:
+        unused = db.scalars(
+            select(PasswordResetToken).where(
+                PasswordResetToken.user_id == user_id, PasswordResetToken.used_at.is_(None)
+            )
+        ).all()
+    assert unused == []
+    assert client.post("/auth/reset-password", json={"token": spare, "password": "hijack-pass"}).status_code == 400
+    assert _login(client, email, "chosen-pass").status_code == 200
+
+
 def test_a_made_up_token_is_refused(client):
     response = client.post("/auth/reset-password", json={"token": "x" * 43, "password": "whatever-pass"})
     assert response.status_code == 400
@@ -171,6 +204,22 @@ def test_the_link_points_at_the_configured_site(client, outbox, monkeypatch):
     client.post("/auth/forgot-password", json={"email": email}, headers={"Host": "evil.example"})
     assert "https://www.researchcoach.app/reset-password?token=" in outbox[0]["text"]
     assert "evil.example" not in outbox[0]["text"]
+
+
+def test_a_preview_link_points_at_that_preview(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "site_url", "")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "research-coach-git-some-branch-team.vercel.app")
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    assert "https://research-coach-git-some-branch-team.vercel.app/reset-password?token=" in outbox[0]["text"]
+
+
+def test_the_configured_site_wins_over_the_preview_address(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "site_url", "https://www.researchcoach.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "research-coach-git-main-team.vercel.app")
+    email = _new_account(client)
+    client.post("/auth/forgot-password", json={"email": email})
+    assert "https://www.researchcoach.app/reset-password?token=" in outbox[0]["text"]
 
 
 def test_html_email_escapes_the_name(client, outbox):

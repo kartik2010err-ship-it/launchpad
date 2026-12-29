@@ -26,6 +26,7 @@ const TimelinePage = lazy(() => import("./pages/Timeline"));
 const Poster = lazy(() => import("./pages/Poster"));
 const JudgePrep = lazy(() => import("./pages/JudgePrep"));
 const Notebook = lazy(() => import("./pages/Notebook"));
+const Graphs = lazy(() => import("./pages/Graphs"));
 const WorkspaceLayout = lazy(() => import("./pages/WorkspaceLayout"));
 const WorkspaceDashboard = lazy(() => import("./pages/WorkspaceDashboard"));
 const WorkspaceProjects = lazy(() => import("./pages/WorkspaceProjects"));
@@ -155,6 +156,7 @@ export default function App() {
           <Route path="poster" element={<Poster />} />
           <Route path="judging" element={<JudgePrep />} />
           <Route path="notebook" element={<Notebook />} />
+          <Route path="graphs" element={<Graphs />} />
           <Route path="assistant" element={<ResearchAssistant />} />
         </Route>
 

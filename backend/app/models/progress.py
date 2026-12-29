@@ -81,3 +81,32 @@ class Bookmark(Base):
     note: Mapped[str | None] = mapped_column(Text, default=None)
     tags: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProjectGraph(Base):
+    """A graph made from a student's own CSV data.
+
+    The parsed table is stored with the graph (columns plus rows of strings), so
+    the chart can always be redrawn from the numbers and shown as a table.
+    """
+
+    __tablename__ = "project_graphs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20))  # bar | line | scatter
+    source_name: Mapped[str | None] = mapped_column(String(200), default=None)
+    columns: Mapped[list] = mapped_column(JSON, default=list)
+    rows: Mapped[list] = mapped_column(JSON, default=list)
+    x_column: Mapped[int] = mapped_column(default=0)
+    y_columns: Mapped[list] = mapped_column(JSON, default=list)
+    x_label: Mapped[str | None] = mapped_column(String(100), default=None)
+    y_label: Mapped[str | None] = mapped_column(String(100), default=None)
+    caption: Mapped[str | None] = mapped_column(Text, default=None)
+    on_poster: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

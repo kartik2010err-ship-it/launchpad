@@ -27,6 +27,7 @@ from app.api.routes import (
     outreach,
     planning,
     research_tools,
+    graphs,
     progress,
     projects,
     teams,
@@ -74,6 +75,7 @@ app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(planning.router)
 app.include_router(research_tools.router)
+app.include_router(graphs.router)
 app.include_router(progress.router)
 app.include_router(workspace.router)
 app.include_router(workspaces.router)

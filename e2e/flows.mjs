@@ -99,6 +99,20 @@ step("a bookmark saves with its tags", (await page.getByRole("button", { name: /
 await page.getByPlaceholder("Search titles, notes, links and tags").fill("germination");
 step("bookmark search finds it", (await page.getByRole("link", { name: "Germination study" }).count()) === 1);
 
+// 3d. Graph from pasted data, added to the poster
+await page.goto(`${BASE}/projects/${pid}/graphs`);
+await page.getByLabel("Or paste your data").fill("Mesh size,Fibres caught\n50,120\n50,131\n100,88\n100,93\n");
+await page.getByRole("button", { name: "Use pasted data" }).click();
+await page.getByLabel("Title").fill("Fibres by mesh size");
+await page.getByRole("button", { name: "Save graph" }).click();
+await page.getByRole("heading", { name: "Fibres by mesh size" }).waitFor({ timeout: 5000 }).catch(() => {});
+step("a graph saves from pasted data", (await page.locator(".chart__bar").count()) === 2);
+await page.getByRole("button", { name: "Add to poster" }).click();
+await page.getByText("On the poster").waitFor({ timeout: 5000 }).catch(() => {});
+await page.goto(`${BASE}/projects/${pid}/poster`);
+await page.getByText("Suggested figures").waitFor({ timeout: 8000 }).catch(() => {});
+step("the graph shows on the poster", (await page.locator(".card .chart__bar").count()) === 2);
+
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));
 await page.goto(`${BASE}/projects/${pid}/rubric`);

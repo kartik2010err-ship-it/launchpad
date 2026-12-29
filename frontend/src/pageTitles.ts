@@ -50,6 +50,7 @@ const TITLES: [pattern: string, title: string][] = [
   ["/projects/:projectId/poster", "Poster Coach"],
   ["/projects/:projectId/judging", "Judge Practice"],
   ["/projects/:projectId/notebook", "Notebook"],
+  ["/projects/:projectId/graphs", "Graphs"],
   ["/projects/:projectId/assistant", "AI Research Assistant"],
 ];
 

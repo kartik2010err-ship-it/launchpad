@@ -1190,3 +1190,26 @@ export interface Bookmark {
   tags: string[];
   created_at: string;
 }
+
+export interface GraphSettings {
+  title: string;
+  kind: "bar" | "line" | "scatter";
+  x_column: number;
+  y_columns: number[];
+  x_label: string | null;
+  y_label: string | null;
+  caption: string | null;
+}
+
+export interface GraphCreate extends GraphSettings {
+  source_name: string | null;
+  columns: string[];
+  rows: string[][];
+}
+
+export interface Graph extends GraphCreate {
+  id: number;
+  on_poster: boolean;
+  created_at: string;
+  updated_at: string;
+}

@@ -127,11 +127,60 @@ await page.goto(`${BASE}/projects/${pid}/graphs`);
 await page.getByRole("link", { name: "Ask about this graph" }).click();
 await page.locator(".assistant__pinned").waitFor({ timeout: 8000 }).catch(() => {});
 step("the graph is attached to the question", (await page.locator(".assistant__pinned").innerText().catch(() => "")).includes("Fibres by mesh size"));
+{
+  await page.waitForTimeout(900);
+  const dock = await page.locator(".assistant__dock").boundingBox();
+  const hidden = [];
+  for (const b of await page.locator(".assistant__starters button").all()) {
+    const r = await b.boundingBox();
+    if (r && dock && r.y + r.height > dock.y + 1 && r.y < dock.y + dock.height - 1) hidden.push(await b.innerText());
+  }
+  step("phone: suggestions with a graph attached aren't covered", hidden.length === 0, hidden.join(" | "));
+}
 const repliesBefore = await page.locator(".assistant__body").count();
 await page.getByRole("button", { name: "What does this graph show?" }).click();
 await page.waitForFunction((n) => document.querySelectorAll(".assistant__body").length >= n + 2, repliesBefore, { timeout: 15000 }).catch(() => {});
 const answer = await page.locator(".assistant__body").last().innerText().catch(() => "");
 step("the answer uses the graph's numbers", answer.includes("highest at Mesh size = 50 (mean 126)"), answer.slice(0, 120));
+step("the answer warns about small samples", answer.includes("Small samples") && !answer.includes("good sign"), answer.slice(0, 200));
+
+// Suggestion buttons must never sit under the sticky message box ("Asking about …" + composer).
+const coveredButtons = async (p) => {
+  await p.waitForTimeout(900); // let the smooth scroll settle
+  return p.evaluate(() => {
+    const dock = document.querySelector(".assistant__dock")?.getBoundingClientRect();
+    if (!dock) return ["(no message box)"];
+    return [...document.querySelectorAll(".assistant__starters button, .assistant__followups button")]
+      .filter((b) => { const r = b.getBoundingClientRect(); return r.height > 0 && r.bottom > dock.top + 1 && r.top < dock.bottom - 1; })
+      .map((b) => b.textContent.trim());
+  });
+};
+let covered = await coveredButtons(page);
+step("phone: suggestions after a reply aren't covered by the message box", covered.length === 0, covered.join(" | "));
+
+// A general question with the graph still attached gets the normal answer, not the graph summary.
+const before3g = await page.locator(".assistant__body").count();
+await page.getByPlaceholder("Ask about your project…").fill("How many plants do I need for a fair experiment?");
+await page.getByRole("button", { name: "Send", exact: true }).click();
+await page.waitForFunction((n) => document.querySelectorAll(".assistant__body").length >= n + 2, before3g, { timeout: 15000 }).catch(() => {});
+const general = await page.locator(".assistant__body").last().innerText().catch(() => "");
+step("a general question with a graph attached gets the normal answer", general.includes("Rule of thumb") && !general.includes("Fibres by mesh size"), general.slice(0, 120));
+
+// Same checks at laptop size, starting from a fresh attach (the box is tallest then).
+const desk = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState: await ctx.storageState() });
+const dp = await desk.newPage();
+dp.on("pageerror", (e) => errors.push(e.message));
+await dp.goto(`${BASE}/projects/${pid}/graphs`);
+await dp.getByRole("link", { name: "Ask about this graph" }).click();
+await dp.locator(".assistant__pinned").waitFor({ timeout: 8000 }).catch(() => {});
+covered = await coveredButtons(dp);
+step("laptop: suggestions with a graph attached aren't covered", covered.length === 0, covered.join(" | "));
+const dBefore = await dp.locator(".assistant__body").count();
+await dp.locator(".assistant__starters").getByRole("button", { name: "What does this graph show?" }).click();
+await dp.waitForFunction((n) => document.querySelectorAll(".assistant__body").length >= n + 2, dBefore, { timeout: 15000 }).catch(() => {});
+covered = await coveredButtons(dp);
+step("laptop: suggestions after a reply aren't covered", covered.length === 0, covered.join(" | "));
+await desk.close();
 
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));

@@ -148,9 +148,12 @@ function AssistantPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
+  // The marker sits after the sticky message box, so scrolling to it shows the box in its
+  // own place below the suggestions instead of on top of them. Attaching something or
+  // opening the picker makes the box taller, so scroll again then too.
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [active?.messages.length, thinking]);
+  }, [active?.messages.length, thinking, attachment, picking]);
 
   const send = useCallback(
     async (text: string) => {
@@ -382,7 +385,6 @@ function AssistantPanel() {
               <span className="faint">Thinking…</span>
             </article>
           ) : null}
-          <div ref={endRef} />
         </div>
 
         {error ? <div className="callout callout--flag">{error}</div> : null}
@@ -460,6 +462,7 @@ function AssistantPanel() {
             </div>
           </form>
         </div>
+        <div ref={endRef} />
       </section>
     </div>
   );

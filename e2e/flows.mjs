@@ -61,11 +61,11 @@ if (await menu.isVisible()) {
   await menu.click();
   step("the phone menu opens", await page.locator("#app-nav.is-open").isVisible());
 }
-await page.locator("#app-nav").getByRole("link", { name: "AI Research Assistant" }).first().click();
+await page.locator("#app-nav").getByRole("link", { name: "Research Assistant" }).first().click();
 await page.waitForURL(/assistant/, { timeout: 10000 }).catch(() => {});
 step("the phone menu closes after following a link", !(await page.locator("#app-nav.is-open").count()));
-title = await titleAfter("AI Research Assistant · Research Coach");
-step("tab title is right after clicking through to the assistant", title === "AI Research Assistant · Research Coach", title);
+title = await titleAfter("Research Assistant · Research Coach");
+step("tab title is right after clicking through to the assistant", title === "Research Assistant · Research Coach", title);
 
 // 3. Survives reload
 await page.reload();

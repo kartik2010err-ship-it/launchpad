@@ -1243,3 +1243,17 @@ export interface AIUsage {
   resets_on: string;
   paused_for_everyone: boolean;
 }
+
+export interface MoveTarget {
+  workspace_id: number;
+  name: string;
+  organization_name: string | null;
+  viewers: { name: string; role: string }[];
+  others: number;
+}
+
+export interface MoveOptions {
+  can_move: boolean;
+  reason: string | null;
+  targets: MoveTarget[];
+}

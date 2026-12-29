@@ -1,6 +1,6 @@
 // Writes data: creates one account and one project per run. Run against
 // local or preview deployments, not production.
-import { BASE, check as step, finish, launch } from "./lib.mjs";
+import { BASE, apiGet, apiLogin, check as step, finish, launch } from "./lib.mjs";
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await ctx.newPage();
@@ -221,6 +221,41 @@ await tcard.getByRole("button", { name: /^Move .* down$/ }).tap();
 await tp.getByText("Board saved").waitFor({ timeout: 5000 }).catch(() => {});
 step("phone: tapping an arrow moves the section", (await tp.getByText("Board saved").count()) === 1);
 await touch.close();
+
+// Moving the project from the personal workspace into a club joined later.
+{
+  const api = (path, token, body) =>
+    fetch(`${BASE}/api${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    }).then((r) => r.json());
+  const ownerEmail = `club.owner.${Date.now()}@example.edu`;
+  const owner = await api("/auth/register", null, { name: "Clara Owner", email: ownerEmail, password: "clubpass123", birth_month: 1, birth_year: 1990 });
+  const clubName = `Flow Club ${Date.now() % 10000}`;
+  const club = await api("/workspaces", owner.access_token, { name: clubName });
+  const studentToken = await apiLogin(email, "flowpass123");
+  await api("/workspaces/join", studentToken, { join_code: club.join_code });
+  const graphsBefore = ((await apiGet(`/projects/${pid}/graphs`, studentToken)) ?? []).length;
+
+  const mp = await browser.newPage({ viewport: { width: 1280, height: 900 }, storageState: await ctx.storageState() });
+  mp.on("pageerror", (e) => errors.push(e.message));
+  await mp.goto(`${BASE}/projects/${pid}`);
+  const card = mp.locator(".card", { has: mp.getByRole("heading", { name: "Move to a club" }) });
+  await card.waitFor({ timeout: 8000 }).catch(() => {});
+  step("the owner is offered a move into the club", (await card.count()) === 1 && (await card.innerText()).includes(clubName));
+  await card.getByRole("button", { name: "Move to a club…" }).click();
+  const warning = await card.innerText();
+  step("before moving, it names who will be able to see it", warning.includes("Who will be able to see it") && warning.includes("Clara Owner (owner)"), warning.slice(0, 160));
+  step("nothing moves until the student confirms", (await apiGet(`/projects/${pid}`, studentToken)).workspace_id !== club.id);
+  await card.getByRole("button", { name: `Move to ${clubName}` }).click();
+  await mp.getByText(`Moved to ${clubName}`).waitFor({ timeout: 8000 }).catch(() => {});
+  const after = await apiGet(`/projects/${pid}`, studentToken);
+  step("confirming moves the project into the club", after?.workspace_id === club.id && (await mp.getByText(`Moved to ${clubName}`).count()) === 1);
+  step("its graphs came with it", ((await apiGet(`/projects/${pid}/graphs`, studentToken)) ?? []).length === graphsBefore && graphsBefore > 0);
+  step("the club owner can now open it", (await apiGet(`/projects/${pid}`, owner.access_token))?.id === Number(pid));
+  await mp.close();
+}
 await desk.close();
 
 // 4. Expired session mid-use redirects to sign-in and back

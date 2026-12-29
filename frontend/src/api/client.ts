@@ -153,6 +153,8 @@ export const api = {
   // legacy mentor roster route is gone; workspaceProjects replaces it
   getProject: (id: number) => get<T.Project>(`/projects/${id}`),
   updateProject: (id: number, payload: Record<string, unknown>) => patch<T.Project>(`/projects/${id}`, payload),
+  moveOptions: (id: number) => get<T.MoveOptions>(`/projects/${id}/move`),
+  moveProject: (id: number, workspaceId: number) => post<T.Project>(`/projects/${id}/move`, { workspace_id: workspaceId }),
 
   interview: (id: number, answers: { question_key: string; answer: string }[], maxQuestions = 3) =>
     post<T.InterviewStep>(`/projects/${id}/interview`, { answers, max_questions: maxQuestions }),

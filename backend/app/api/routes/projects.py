@@ -15,6 +15,8 @@ from app.schemas.project import (
     InterviewSubmission,
     MentorCommentCreate,
     MentorCommentOut,
+    MoveOptions,
+    MoveRequest,
     ProjectCreate,
     ProjectDetail,
     ProjectSummary,
@@ -25,6 +27,7 @@ from app.schemas.project import (
 )
 from app.services import (
     activity_service,
+    project_move_service,
     project_service,
     project_status_service,
     workspace_service,
@@ -123,6 +126,34 @@ def update_project(
     db.commit()
     db.refresh(project)
     return project
+
+
+# --------------------------------------------------------------------------- #
+# Moving a personal project into a club
+# --------------------------------------------------------------------------- #
+
+
+@router.get("/{project_id}/move", response_model=MoveOptions)
+def move_options(
+    project: Project = Depends(get_project),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> dict:
+    """Where this project could move, and who could open it in each place."""
+    return project_move_service.options(db, project, user)
+
+
+@router.post("/{project_id}/move", response_model=ProjectDetail)
+def move_project(
+    payload: MoveRequest,
+    project: Project = Depends(get_project),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> Project:
+    try:
+        return project_move_service.move(db, project, user, payload.workspace_id)
+    except project_move_service.MoveNotAllowed as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
 
 
 # --------------------------------------------------------------------------- #

@@ -6,6 +6,7 @@ import QuestionHero from "../components/QuestionHero";
 import MentorThread from "../components/MentorThread";
 import ProgressCard from "../components/ProgressCard";
 import WeeklyObjectives from "../components/WeeklyObjectives";
+import MoveToClub from "../components/MoveToClub";
 import {
   Callout,
   Card,
@@ -18,7 +19,7 @@ import {
 } from "../components/ui";
 
 export default function ThisWeek() {
-  const { project } = useProject();
+  const { project, reload } = useProject();
   const week = useAsync(() => api.thisWeek(project.id), [project.id]);
 
   return (
@@ -109,6 +110,8 @@ export default function ThisWeek() {
           <MentorThread projectId={project.id} />
         </>
       )}
+
+      <MoveToClub project={project} onMoved={reload} />
     </div>
   );
 }

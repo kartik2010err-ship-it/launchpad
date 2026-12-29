@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import (
     Category,
@@ -318,9 +320,30 @@ class NotebookEntryOut(NotebookEntryCreate):
     created_at: datetime
 
 
+_BOARD_ITEM = re.compile(r"^(s:[a-z_]{1,40}|g:\d{1,10})$")
+
+
+class PosterBoard(BaseModel):
+    panels: dict[Literal["left", "centre", "right"], list[str]]
+
+    @field_validator("panels")
+    @classmethod
+    def _panels(cls, v: dict[str, list[str]]) -> dict[str, list[str]]:
+        items = [item for column in v.values() for item in column]
+        if len(items) > 80:
+            raise ValueError("A board can hold at most 80 items.")
+        if len(set(items)) != len(items):
+            raise ValueError("Each section or graph can appear on the board once.")
+        bad = [item for item in items if not _BOARD_ITEM.match(item)]
+        if bad:
+            raise ValueError(f"Unknown board item: {bad[0][:50]}")
+        return {panel: v.get(panel, []) for panel in ("left", "centre", "right")}
+
+
 class PosterDraftUpdate(BaseModel):
     layout_key: str | None = None
     sections: dict[str, str] = Field(default_factory=dict)
+    board: PosterBoard | None = None
 
 
 class PosterDraftOut(ORMModel):
@@ -328,6 +351,7 @@ class PosterDraftOut(ORMModel):
     project_id: int
     layout_key: str | None
     sections: dict
+    board: dict | None = None
     updated_at: datetime
 
 

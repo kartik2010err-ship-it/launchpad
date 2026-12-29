@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Chart from "../components/Chart";
 import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
-import type { PosterCritique, PosterLayout } from "../api/types";
+import type { PosterBoard as Board, PosterCritique, PosterLayout } from "../api/types";
+import PosterBoard from "../components/PosterBoard";
+import PosterPrint from "../components/PosterPrint";
+import { defaultBoard, reconcile, sameBoard } from "../lib/board";
 import { BasisChip, Callout, Card, ErrorNote, Gauge, Loading, Pill } from "../components/ui";
 
 function LayoutPreview({ layout, selected, onSelect }: { layout: PosterLayout; selected: boolean; onSelect: () => void }) {
@@ -81,19 +84,62 @@ export default function Poster() {
   const [critique, setCritique] = useState<PosterCritique | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [canEdit, setCanEdit] = useState(false);
+  // The student's own arrangement; null means "follow the chosen layout".
+  const [board, setBoard] = useState<Board | null>(null);
+  const [boardStatus, setBoardStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const saveTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (saved.data) {
       setSections(saved.data.sections ?? {});
       setLayoutKey(saved.data.layout_key ?? null);
+      setBoard(saved.data.board ?? null);
     }
   }, [saved.data]);
 
+  useEffect(() => {
+    api
+      .progress(project.id)
+      .then((p) => setCanEdit(p.can_edit))
+      .catch(() => setCanEdit(false));
+  }, [project.id]);
+
+  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
+
+  const sectionKeys = useMemo(() => (plan.data?.sections ?? []).map((s) => s.key), [plan.data]);
+  const shownBoard = useMemo(() => {
+    const all = graphs.data ?? [];
+    return board ? reconcile(board, sectionKeys, all) : defaultBoard(sectionKeys, layoutKey, all);
+  }, [board, sectionKeys, layoutKey, graphs.data]);
+  const layoutDefault = useMemo(
+    () => defaultBoard(sectionKeys, layoutKey, graphs.data ?? []),
+    [sectionKeys, layoutKey, graphs.data],
+  );
+
+  function changeBoard(next: Board) {
+    setBoard(next);
+    setBoardStatus("saving");
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(async () => {
+      try {
+        await api.savePoster(project.id, { board: next });
+        setBoardStatus("saved");
+      } catch {
+        setBoardStatus("error");
+      }
+    }, 500);
+  }
+
   async function save() {
     setBusy(true);
+    setError(null);
     try {
       await api.savePoster(project.id, { layout_key: layoutKey, sections });
       setDirty(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the draft.");
     } finally {
       setBusy(false);
     }
@@ -101,13 +147,28 @@ export default function Poster() {
 
   async function runCritique() {
     setBusy(true);
+    setError(null);
     try {
-      await api.savePoster(project.id, { layout_key: layoutKey, sections });
-      setDirty(false);
+      if (canEdit && dirty) {
+        await api.savePoster(project.id, { layout_key: layoutKey, sections });
+        setDirty(false);
+      }
       setCritique(await api.critiquePoster(project.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not run the critique.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function printPoster() {
+    document.body.classList.add("print-poster");
+    const done = () => {
+      document.body.classList.remove("print-poster");
+      window.removeEventListener("afterprint", done);
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
   }
 
   if (plan.loading) return <Loading what="Building the poster plan" />;
@@ -128,15 +189,21 @@ export default function Poster() {
             </p>
           </div>
           <div className="row">
-            <button className="btn btn--quiet btn--small" onClick={save} disabled={busy || !dirty}>
-              {dirty ? "Save draft" : "Saved"}
+            {canEdit && (
+              <button className="btn btn--quiet btn--small" onClick={save} disabled={busy || !dirty}>
+                {dirty ? "Save draft" : "Saved"}
+              </button>
+            )}
+            <button className="btn btn--quiet btn--small" onClick={printPoster}>
+              Save as PDF
             </button>
             <button className="btn btn--small" onClick={runCritique} disabled={busy}>
-              Critique my draft
+              {canEdit ? "Critique my draft" : "Critique this draft"}
             </button>
           </div>
         </div>
       </header>
+      {error && <ErrorNote message={error} />}
 
       {critique && (
         <Card
@@ -193,12 +260,52 @@ export default function Poster() {
             layout={layout}
             selected={layoutKey === layout.key}
             onSelect={() => {
+              if (!canEdit) return;
               setLayoutKey(layout.key);
               setDirty(true);
             }}
           />
         ))}
       </div>
+
+      <div className="row row--between board-head">
+        <h2>Board</h2>
+        <span className="faint" role="status">
+          {boardStatus === "saving" && "Saving…"}
+          {boardStatus === "saved" && "Board saved"}
+          {boardStatus === "error" && "The board couldn't be saved. Check your connection and move something again."}
+        </span>
+      </div>
+      <p className="muted m-0">
+        A standard tri-fold: the centre panel is twice the width of each side. {canEdit
+          ? "Drag sections to rearrange them, or use the arrow buttons. Changes save on their own."
+          : "Only the project's students can rearrange it."}{" "}
+        <strong>Save as PDF</strong> opens your browser's print window: choose “Save as PDF” as the printer. You get a
+        one-page board plan, then each section at a size you can print and glue on.
+      </p>
+      {canEdit && board && !sameBoard(shownBoard, layoutDefault) && (
+        <div>
+          <button className="btn btn--quiet btn--small btn--wrap" onClick={() => changeBoard(layoutDefault)}>
+            Rearrange to match the {plan.data.layouts.find((l) => l.key === layoutKey)?.name ?? "Traditional research"} layout
+          </button>
+        </div>
+      )}
+      <PosterBoard
+        board={shownBoard}
+        sections={plan.data.sections}
+        texts={sections}
+        graphs={graphs.data ?? []}
+        canEdit={canEdit}
+        projectTitle={project.title}
+        onChange={changeBoard}
+      />
+      <PosterPrint
+        board={shownBoard}
+        sections={plan.data.sections}
+        texts={sections}
+        graphs={graphs.data ?? []}
+        projectTitle={project.title}
+      />
 
       <h2>Sections</h2>
       {plan.data.sections.map((section) => {
@@ -219,6 +326,7 @@ export default function Poster() {
             <p className="muted">{section.purpose}</p>
 
             <textarea
+              readOnly={!canEdit}
               value={text}
               onChange={(e) => {
                 setSections({ ...sections, [section.key]: e.target.value });

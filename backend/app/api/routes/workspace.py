@@ -62,6 +62,8 @@ def save_poster(
     if payload.layout_key is not None:
         draft.layout_key = payload.layout_key
     draft.sections = {**(draft.sections or {}), **payload.sections}
+    if payload.board is not None:
+        draft.board = payload.board.model_dump()
     db.commit()
     db.refresh(draft)
     return draft

@@ -228,8 +228,8 @@ export const api = {
     ),
 
   posterPlan: (id: number) => get<T.PosterPlan>(`/projects/${id}/poster/plan`),
-  getPoster: (id: number) => get<{ layout_key: string | null; sections: Record<string, string> }>(`/projects/${id}/poster`),
-  savePoster: (id: number, payload: { layout_key?: string | null; sections: Record<string, string> }) =>
+  getPoster: (id: number) => get<T.PosterDraft>(`/projects/${id}/poster`),
+  savePoster: (id: number, payload: { layout_key?: string | null; sections?: Record<string, string>; board?: T.PosterBoard }) =>
     put<{ layout_key: string | null; sections: Record<string, string> }>(`/projects/${id}/poster`, payload),
   critiquePoster: (id: number) => post<T.PosterCritique>(`/projects/${id}/poster/critique`),
 

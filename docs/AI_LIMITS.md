@@ -47,6 +47,11 @@ tokens): about **$0.015** a typical request, **$0.04** at most.
 | 50 | $30 | $84 | $40 |
 | 200 | $120 | $336 | $150 |
 
+A question with something attached (a graph, a bookmark or a pasted passage)
+sends more: a graph adds its summary and up to 60 rows, and a passage is at
+most 8,000 characters. That's up to about 3,000 more tokens, so about **$0.025**
+for such a request. It still counts as one request against the 40.
+
 Most students won't use all 40, so real bills should be lower. The cap is the
 hard ceiling either way. The project tools (interview, evaluation) send less
 context but allow longer answers; they're within the same range.

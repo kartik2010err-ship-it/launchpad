@@ -94,10 +94,10 @@ await page.getByLabel("Link").fill("example.org/paper");
 await page.getByLabel("Title").fill("Germination study");
 await page.getByLabel("Tags").fill("background, methods");
 await page.getByRole("button", { name: "Save bookmark" }).click();
-await page.getByRole("link", { name: "Germination study" }).waitFor({ timeout: 5000 }).catch(() => {});
+await page.getByRole("link", { name: "Germination study", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
 step("a bookmark saves with its tags", (await page.getByRole("button", { name: /^methods/ }).count()) > 0);
 await page.getByPlaceholder("Search titles, notes, links and tags").fill("germination");
-step("bookmark search finds it", (await page.getByRole("link", { name: "Germination study" }).count()) === 1);
+step("bookmark search finds it", (await page.getByRole("link", { name: "Germination study", exact: true }).count()) === 1);
 
 // 3d. Graph from pasted data, added to the poster
 await page.goto(`${BASE}/projects/${pid}/graphs`);
@@ -121,6 +121,17 @@ await page.locator(".board__panel--left .board__item-name").first().waitFor({ ti
 const left = await page.locator(".board__panel--left .board__item-name").allInnerTexts();
 step("a moved poster section stays moved after reload", left.indexOf("Hypothesis") >= 0 && left.indexOf("Hypothesis") < left.indexOf("Background"));
 step("the graph is on the poster board", (await page.locator(".board__item--graph").count()) === 1);
+
+// 3f. Ask the assistant about the graph: the offline answer is worked out from its numbers
+await page.goto(`${BASE}/projects/${pid}/graphs`);
+await page.getByRole("link", { name: "Ask about this graph" }).click();
+await page.locator(".assistant__pinned").waitFor({ timeout: 8000 }).catch(() => {});
+step("the graph is attached to the question", (await page.locator(".assistant__pinned").innerText().catch(() => "")).includes("Fibres by mesh size"));
+const repliesBefore = await page.locator(".assistant__body").count();
+await page.getByRole("button", { name: "What does this graph show?" }).click();
+await page.waitForFunction((n) => document.querySelectorAll(".assistant__body").length >= n + 2, repliesBefore, { timeout: 15000 }).catch(() => {});
+const answer = await page.locator(".assistant__body").last().innerText().catch(() => "");
+step("the answer uses the graph's numbers", answer.includes("highest at Mesh size = 50 (mean 126)"), answer.slice(0, 120));
 
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));

@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Bookmark } from "../api/types";
 import { Card, ErrorNote } from "./ui";
@@ -186,21 +187,30 @@ export default function Bookmarks({ projectId, canEdit }: { projectId: number; c
                     {t}
                   </button>
                 ))}
-                {canEdit && (
-                  <span className="bookmark__actions">
-                    <button type="button" className="btn btn--quiet btn--small" onClick={() => open(row)}>
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--quiet btn--small"
-                      aria-label={`Remove bookmark “${row.title}”`}
-                      onClick={() => remove(row)}
-                    >
-                      Remove
-                    </button>
-                  </span>
-                )}
+                <span className="bookmark__actions">
+                  <Link
+                    className="btn btn--quiet btn--small"
+                    to={`../assistant?bookmark=${row.id}`}
+                    aria-label={`Ask the assistant about “${row.title}”`}
+                  >
+                    Ask about this
+                  </Link>
+                  {canEdit && (
+                    <>
+                      <button type="button" className="btn btn--quiet btn--small" onClick={() => open(row)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--quiet btn--small"
+                        aria-label={`Remove bookmark “${row.title}”`}
+                        onClick={() => remove(row)}
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </span>
               </div>
             </li>
           ),

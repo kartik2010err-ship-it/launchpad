@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AIAllowance from "../components/AIAllowance";
+import AttachPicker, { describeAttachment, type PinnedAttachment } from "../components/AttachPicker";
 import type { AIUsage } from "../api/types";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import AppRail from "../components/AppRail";
@@ -76,6 +77,32 @@ function AssistantPanel() {
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowance, setAllowance] = useState<AIUsage | null>(null);
+  const [attachment, setAttachment] = useState<PinnedAttachment | null>(null);
+  const [picking, setPicking] = useState(false);
+
+  // Arriving from "Ask about this graph" or a bookmark's "Ask about this".
+  useEffect(() => {
+    if (!projectId) return;
+    const graphId = Number(search.get("graph"));
+    const bookmarkId = Number(search.get("bookmark"));
+    if (graphId) {
+      api
+        .graphs(projectId)
+        .then((rows) => {
+          const row = rows.find((g) => g.id === graphId);
+          if (row) setAttachment({ kind: "graph", id: row.id, title: row.title });
+        })
+        .catch(() => undefined);
+    } else if (bookmarkId) {
+      api
+        .bookmarks(projectId)
+        .then((rows) => {
+          const row = rows.find((b) => b.id === bookmarkId);
+          if (row) setAttachment({ kind: "bookmark", id: row.id, title: row.title });
+        })
+        .catch(() => undefined);
+    }
+  }, [projectId, search]);
   const refreshAllowance = useCallback(() => {
     api
       .aiUsage()
@@ -146,7 +173,7 @@ function AssistantPanel() {
       setActive({ ...active, messages: [...active.messages, pending] });
       setThinking(true);
       try {
-        await api.sendAssistantMessage(active.id, body);
+        await api.sendAssistantMessage(active.id, body, attachment);
         setActive(await api.assistantConversation(active.id));
         await refreshList();
         refreshAllowance();
@@ -157,7 +184,7 @@ function AssistantPanel() {
         setThinking(false);
       }
     },
-    [active, thinking, refreshList, refreshAllowance],
+    [active, thinking, refreshList, refreshAllowance, attachment],
   );
 
   const toggleShare = useCallback(async () => {
@@ -185,10 +212,16 @@ function AssistantPanel() {
   const context = active?.context ?? null;
   const isEmpty = (active?.messages.length ?? 0) === 0;
 
-  const starters = useMemo(
-    () => (active?.suggested_actions ?? []).slice(0, isEmpty ? 8 : 4),
-    [active?.suggested_actions, isEmpty],
-  );
+  const starters = useMemo(() => {
+    if (attachment) {
+      const prompts =
+        attachment.kind === "graph"
+          ? ["What does this graph show?", "Is anything unusual in my data?", "What would a judge ask about this?"]
+          : ["What did they find?", "How does this relate to my project?", "What are the limits of this study?"];
+      return prompts.map((prompt) => ({ key: prompt, label: prompt, prompt }));
+    }
+    return (active?.suggested_actions ?? []).slice(0, isEmpty ? 8 : 4);
+  }, [active?.suggested_actions, isEmpty, attachment]);
 
   return (
     <div className="assistant">
@@ -303,6 +336,11 @@ function AssistantPanel() {
                   <span>Built-in advice, not a live AI model.</span>
                 </p>
               ) : null}
+              {message.attachment ? (
+                <p className="assistant__about faint">
+                  About {describeAttachment(message.attachment.kind, message.attachment.title)}
+                </p>
+              ) : null}
               <div className="assistant__body">{renderBody(message.content)}</div>
 
               {message.guides.length > 0 ? (
@@ -364,31 +402,63 @@ function AssistantPanel() {
           </div>
         ) : null}
 
-        <AIAllowance usage={allowance} />
-        <form
-          className="assistant__composer"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(draft);
-          }}
-        >
-          <textarea
-            className="input"
-            rows={2}
-            value={draft}
-            placeholder="Ask about your project…"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                void send(draft);
-              }
+        <div className="assistant__dock">
+          <AIAllowance usage={allowance} />
+          {picking ? (
+            <AttachPicker
+              projectId={projectId}
+              onClose={() => setPicking(false)}
+              onAttach={(picked) => {
+                setAttachment(picked);
+                setPicking(false);
+              }}
+            />
+          ) : null}
+          {attachment ? (
+            <p className="assistant__pinned">
+              <span title={describeAttachment(attachment.kind, attachment.title)}>
+                Asking about <strong>{describeAttachment(attachment.kind, attachment.title)}</strong>
+              </span>
+              <button className="btn btn--ghost btn--small" type="button" onClick={() => setAttachment(null)}>
+                Remove
+              </button>
+            </p>
+          ) : null}
+          <form
+            className="assistant__composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void send(draft);
             }}
-          />
-          <button className="btn" type="submit" disabled={thinking || !draft.trim()}>
-            Send
-          </button>
-        </form>
+          >
+            <textarea
+              className="input"
+              rows={2}
+              value={draft}
+              placeholder="Ask about your project…"
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void send(draft);
+                }
+              }}
+            />
+            <div className="assistant__composer-actions">
+              <button
+                className="btn btn--ghost"
+                type="button"
+                aria-expanded={picking}
+                onClick={() => setPicking((open) => !open)}
+              >
+                Attach
+              </button>
+              <button className="btn" type="submit" disabled={thinking || !draft.trim()}>
+                Send
+              </button>
+            </div>
+          </form>
+        </div>
       </section>
     </div>
   );

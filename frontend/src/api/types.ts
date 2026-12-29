@@ -932,6 +932,15 @@ export interface AssistantMessage {
   offline: boolean;
   created_at: string;
   guides: AssistantGuideRef[];
+  /** What a student's question was about, if they attached something. */
+  attachment?: { kind: "graph" | "bookmark" | "passage"; title: string; id?: number | null } | null;
+}
+
+export interface AttachmentIn {
+  kind: "graph" | "bookmark" | "passage";
+  id?: number;
+  title?: string;
+  text?: string;
 }
 
 export interface AssistantProjectContext {

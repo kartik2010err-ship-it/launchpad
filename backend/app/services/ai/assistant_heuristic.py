@@ -612,7 +612,12 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         body, follow_ups, guides = _REDIRECT_DEFAULT
         return AssistantReply(reply=body, follow_ups=follow_ups, guide_ids=guides)
 
-    # 2. Context-driven intents.
+    # 2. Something the student attached (a graph, a bookmark, a passage).
+    material = (context or {}).get("attachment")
+    if material:
+        return _about_material(text, material, context)
+
+    # 3. Context-driven intents.
     if _NEXT_STEP.search(text):
         return _next_step_reply(context)
     if _EXPLAIN_BACK.search(text):
@@ -688,4 +693,208 @@ def _fallback(text: str, context: dict | None) -> AssistantReply:
         ),
         follow_ups=["What should I do next?", "What are the weaknesses in my project?"],
         guide_ids=stage_guides[:2],
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Questions about attached material (a graph, a bookmark, a pasted passage).
+# Every number here is computed from the student's own material.
+# --------------------------------------------------------------------------- #
+
+
+def _about_material(text: str, material: dict, context: dict | None) -> AssistantReply:
+    kind = material.get("kind")
+    if kind == "graph":
+        return _about_graph(text, material)
+    if kind == "bookmark" and not material.get("note"):
+        return _about_bare_bookmark(material)
+    return _about_text(text, material, context)
+
+
+def _about_graph(text: str, g: dict) -> AssistantReply:
+    from app.services.material import fmt
+
+    lowered = text.lower()
+    x_label = g.get("x_label") or "x"
+    numeric = bool(g.get("numeric_x"))
+    title = g.get("title")
+    usable = [s for s in g.get("series", []) if s.get("n_values")]
+    if not usable:
+        return AssistantReply(
+            reply=f"I couldn't find any numbers to work with in “{title}”. "
+            "Check that the columns you chose for the y-axis hold numbers, then ask again.",
+            follow_ups=[],
+            guide_ids=["data-cleaning"],
+        )
+
+    def where(x: str) -> str:
+        # "at Mesh size = 50" for a number line, "for Classical" for categories.
+        return f"at {x_label} = {x}" if numeric else f"for {x}"
+
+    blocks = [f"**What “{title}” shows** (worked out from your data):"]
+    bullets: list[str] = []
+    guides: list[str] = []
+    questions: list[str] = []
+
+    def add_guide(gid: str) -> None:
+        if gid not in guides:
+            guides.append(gid)
+
+    for s in usable[:3]:
+        name, hi, lo = s["name"], s["highest"], s["lowest"]
+        if s["group_count"] > 1:
+            bullets.append(
+                f"**{name}** is highest {where(hi['x'])} (mean {fmt(hi['mean'])}) and lowest {where(lo['x'])} "
+                f"(mean {fmt(lo['mean'])}), from {s['n_values']} readings."
+            )
+        else:
+            bullets.append(f"**{name}**: {s['n_values']} readings from {fmt(s['min'])} to {fmt(s['max'])}.")
+        trend = s.get("trend")
+        if trend and trend["direction"] != "none":
+            verb = "rise" if trend["direction"] == "rises" else "fall"
+            bullets.append(
+                f"As {x_label} goes up, {name} tends to {verb} (r = {trend['r']:.2f}). "
+                "That's a pattern, not proof that one causes the other."
+            )
+            add_guide("correlation-vs-causation")
+        elif trend:
+            bullets.append(f"There's no clear straight-line trend between {x_label} and {name} (r = {trend['r']:.2f}).")
+    blocks.append("\n".join(f"- {b}" for b in bullets))
+
+    first = usable[0]
+    small = first["smallest_group_n"]
+    if first["group_count"] > 1:
+        if small == 1:
+            blocks.append(f"Each {x_label} has only one reading, so there's no way to see how much results vary. "
+                          "Repeated trials would let you add error bars and trust the differences more.")
+            add_guide("repeated-trials")
+            questions.append(f"How many trials did you run for each {x_label}, and why that many?")
+        elif small < 3:
+            blocks.append(f"Some groups have only {small} readings. Three or more per group makes the spread easier to trust.")
+            add_guide("sample-size")
+            questions.append(f"How many trials did you run for each {x_label}, and why that many?")
+        else:
+            hi, lo = first["highest"], first["lowest"]
+            if hi["sd"] is not None and lo["sd"] is not None and hi["x"] != lo["x"]:
+                if hi["mean"] - hi["sd"] <= lo["mean"] + lo["sd"]:
+                    blocks.append("The spread (±1 SD) of the highest and lowest groups overlaps, "
+                                  "so that difference may not be reliable yet.")
+                else:
+                    blocks.append("The highest and lowest groups don't overlap within ±1 SD, a good sign the difference "
+                                  "is real. A statistical test would say how sure you can be.")
+                add_guide("error-bars")
+
+    outliers = first.get("outliers") or []
+    if outliers:
+        o = outliers[0]
+        blocks.append(f"**Possible outlier:** {fmt(o['value'])} {where(o['x'])}. Check your notebook for what was "
+                      "different about that trial. Don't delete it just because it looks odd.")
+        add_guide("outliers")
+        questions.append(f"What happened in the trial that gave {fmt(o['value'])}?")
+
+    if first["skipped"]:
+        blocks.append(f"{first['skipped']} cells weren't numbers and were left out.")
+
+    if re.search(r"signific|p[- ]?value|t[- ]?test|statistic", lowered):
+        blocks.append("Whether a difference is statistically significant needs a test (for two groups, often a t-test). "
+                      "The guide below helps you pick one.")
+        guides.insert(0, "choosing-a-statistical-test")
+
+    if first["group_count"] > 1:
+        best = f"{x_label} = {first['highest']['x']}" if numeric else first["highest"]["x"]
+        questions.insert(0, f"Why do you think {best} gave the highest {first['name']}?")
+    if first.get("trend") and first["trend"]["direction"] != "none" and numeric:
+        questions.append("Would the pattern keep going beyond the values you tested? How could you check?")
+    questions.append("What would you change if you ran this again?")
+
+    blocks.append("**Questions a judge could ask about this graph:**")
+    blocks.append("\n".join(f"- {q}" for q in questions[:3]))
+
+    return AssistantReply(
+        reply="\n\n".join(blocks),
+        follow_ups=[questions[0], "What does the spread in my data mean?"][:2],
+        guide_ids=(guides or ["descriptive-statistics"])[:3],
+    )
+
+
+def _about_bare_bookmark(b: dict) -> AssistantReply:
+    from urllib.parse import urlparse
+
+    host = urlparse(b.get("url") or "").netloc.removeprefix("www.")
+    blocks = [
+        f"I only have the title and link for “{b.get('title')}”, not its text. Paste the abstract or a passage "
+        "(Attach → A passage) and I'll pick out what it found and how.",
+        "Meanwhile, check the source itself:",
+        "\n".join([
+            f"- **Who published it?** It's on {host or 'an unknown site'}. A journal, university or government site "
+            "is a stronger start than a blog.",
+            "- **Is it peer-reviewed?** Look for a journal name, a DOI and a Methods section.",
+            "- **How old is it?** Older isn't wrong, but check whether newer work agrees.",
+            "- **Does it show its data?** Claims with numbers and methods beat claims without.",
+        ]),
+    ]
+    return AssistantReply(
+        reply="\n\n".join(blocks),
+        follow_ups=["How do I tell if a source is credible?", "How do I cite this?"],
+        guide_ids=["finding-credible-sources", "citations"],
+    )
+
+
+_COMPARED = re.compile(r"\b(?:compared (?:to|with)|versus|vs\.?)\s+([^.,;()]{3,40})", re.IGNORECASE)
+
+
+def _about_text(text: str, m: dict, context: dict | None) -> AssistantReply:
+    summary = m.get("summary") or {}
+    source = "from your notes" if m.get("kind") == "bookmark" else "from the passage you pasted"
+    blocks = [f"**Reading guide for “{m.get('title')}”** ({source}; I haven't seen the full paper):"]
+    guides = ["reading-a-scientific-paper"]
+
+    findings = summary.get("findings") or []
+    if findings:
+        blocks.append("Sentences that state findings:")
+        blocks.append("\n".join(f"- “{s}”" for s in findings))
+    else:
+        blocks.append("I couldn't find a sentence that states a result. Findings usually sit in the Abstract, "
+                      "Results or Discussion.")
+
+    facts: list[str] = []
+    sizes = summary.get("sample_sizes") or []
+    if sizes:
+        facts.append(f"**Sample size:** {', '.join(sizes)}. Is that enough for the claim it supports?")
+    else:
+        facts.append("**Sample size:** I didn't spot one here. Check the Methods for how many subjects, samples or "
+                     "trials were used before you trust the result.")
+        guides.append("sample-size")
+
+    stats = summary.get("statistics") or []
+    if stats:
+        facts.append(f"**Statistics:** {', '.join(stats)}. A p-value says how surprising the result would be if "
+                     "there were no real effect. It doesn't say how big the effect is.")
+        guides.append("p-values")
+
+    design = summary.get("design_words") or []
+    compared = _COMPARED.search(m.get("text") or m.get("note") or "")
+    if design:
+        facts.append(f"**Design:** mentions {', '.join(design)}.")
+    elif compared:
+        facts.append(f"**Design:** it compares against {compared.group(1).strip()}. Check the Methods for how "
+                     "subjects were assigned to each group.")
+    else:
+        facts.append("**Design:** I didn't see a control group or randomisation named here. Check the Methods for "
+                     "what they compared against.")
+    blocks.append("\n".join(f"- {f}" for f in facts))
+
+    question = (context or {}).get("question")
+    tie = f" How does it bear on your question, “{question}”" if question else " How is their setup different from yours"
+    blocks.append("**Questions to answer as you read:**")
+    blocks.append("\n".join([
+        "- What did they change, and what did they measure?",
+        f"- Does the finding support or challenge your hypothesis?{tie}?",
+        "- What limitation do the authors admit, and does it affect you too?",
+    ]))
+
+    return AssistantReply(
+        reply="\n\n".join(blocks),
+        follow_ups=["How does this relate to my project?", "How do I cite this?"],
+        guide_ids=guides[:3],
     )

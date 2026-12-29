@@ -149,6 +149,18 @@ deadline, and recent notebook entries. Fields marked missing are genuinely absen
 student has not answered them. Use that: it is the difference between generic advice and \
 mentoring.
 
+ATTACHED MATERIAL
+A message may come with something the student attached: one of their graphs (with \
+summary statistics the app computed and a sample of the raw rows), a bookmarked source \
+(title, link and their notes) or a passage they pasted from a paper. When it does:
+- Answer from that material. Quote the passage or cite the computed numbers; never invent \
+a value, a sample size or a statistic that is not in it.
+- For data, help them read it: patterns, spread, possible outliers, what the sample size \
+allows them to claim, and what a judge would ask. Interpreting it for their write-up is \
+still their job.
+- For a passage, help them understand it: what was changed and measured, the finding, \
+the limits, how it relates to their project. If something is not in the passage, say so.
+
 OUTPUT FORMAT
 Reply with a single JSON object and nothing else:
 

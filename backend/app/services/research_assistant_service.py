@@ -168,9 +168,16 @@ def messages_payload(conversation: AIConversation) -> list[dict]:
             "provider": m.provider,
             "created_at": m.created_at,
             "guides": resolve_guides(m.guide_ids or []),
+            "attachment": _attachment_out(m.attachment),
         }
         for m in conversation.messages
     ]
+
+
+def _attachment_out(stored: dict | None) -> dict | None:
+    if not stored:
+        return None
+    return {"kind": stored.get("kind"), "title": stored.get("title") or "", "id": stored.get("id")}
 
 
 def resolve_guides(guide_ids: list[str]) -> list[dict]:
@@ -213,17 +220,32 @@ def create(
 
 
 def send(
-    db: Session, conversation: AIConversation, project: Project | None, message: str
+    db: Session,
+    conversation: AIConversation,
+    project: Project | None,
+    message: str,
+    material: tuple[dict, dict] | None = None,
 ) -> AIMessage:
-    """Persist the student's turn, generate the reply, persist that too."""
+    """Persist the student's turn, generate the reply, persist that too.
+
+    ``material`` is (what the engines see, what is stored on the turn) for
+    something the student attached; see app.services.material.
+    """
 
     context = assistant_context.build(db, project) if project is not None else None
+    if material is not None:
+        context = {**(context or {}), "attachment": material[0]}
     history = [
         {"role": m.role, "content": m.content} for m in conversation.messages
     ]
 
     db.add(
-        AIMessage(conversation_id=conversation.id, role="user", content=message.strip())
+        AIMessage(
+            conversation_id=conversation.id,
+            role="user",
+            content=message.strip(),
+            attachment=material[1] if material is not None else None,
+        )
     )
 
     provider = get_provider()

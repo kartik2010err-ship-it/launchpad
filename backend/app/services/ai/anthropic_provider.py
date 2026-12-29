@@ -205,6 +205,8 @@ def _assistant_reply_impl(
         if role in {"user", "assistant"} and content:
             turns.append({"role": role, "content": content})
 
+    context = dict(context) if context else None
+    attached = context.pop("attachment", None) if context else None
     opening = message
     if context:
         opening = (
@@ -216,6 +218,13 @@ def _assistant_reply_impl(
         opening = (
             "No project is attached to this conversation, so you have no project context.\n\n"
             f"STUDENT MESSAGE:\n{message}"
+        )
+
+    if attached:
+        opening = (
+            "MATERIAL THE STUDENT ATTACHED TO THIS MESSAGE (their own data or reading; "
+            "work only from what is here):\n"
+            f"{json.dumps(attached, indent=2, default=str)}\n\n{opening}"
         )
 
     # Context rides on the latest user turn, so it stays current as the thread grows.

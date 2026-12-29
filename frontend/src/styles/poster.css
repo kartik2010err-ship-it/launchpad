@@ -740,3 +740,130 @@ textarea:focus {
 .cal__month {
   font-size: var(--text-lg, 1.2rem);
 }
+
+/* ------------------------------------------------- research timer ---- */
+
+.timer__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  margin: 0 0 0.8rem;
+}
+
+.timer__running {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.timer__clock {
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.timer__save {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.timer__list {
+  list-style: none;
+  margin: 0.9rem 0 0;
+  padding: 0;
+}
+
+.timer__list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--rule);
+  font-size: 0.9rem;
+}
+
+.timer__note {
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------- bookmarks ---- */
+
+.bookmark__filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.bookmark__tags,
+.bookmark__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.bookmark__tag {
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bookmark__tag.is-on {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.bookmark__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bookmark__list > li {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.bookmark__title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.bookmark__host {
+  font-size: 0.8rem;
+}
+
+.bookmark__note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bookmark__actions {
+  margin-left: auto;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.bookmark__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}

@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.models.assistant import AIConversation, AIMessage
 from app.models.enums import WorkspaceRole
 from app.models.outreach import OutreachContact
-from app.models.progress import ProjectMilestone, WeeklyObjective
+from app.models.progress import Bookmark, ProjectMilestone, ResearchSession, WeeklyObjective
 from app.models.project import InterviewTurn, Project, QuestionRevision, User, utcnow
 from app.models.security import PasswordResetToken, RateLimitHit
 from app.models.team import Team, TeamContribution, TeamMembership
@@ -57,6 +57,8 @@ PROJECT_CHILDREN = (
     TimelineTask,
     ProjectMilestone,
     WeeklyObjective,
+    ResearchSession,
+    Bookmark,
     ProjectActivity,
     TeamContribution,
 )
@@ -176,6 +178,8 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(delete(OutreachContact).where(OutreachContact.user_id == uid))
     db.execute(update(ProjectMilestone).where(ProjectMilestone.completed_by_id == uid).values(completed_by_id=None))
     db.execute(update(WeeklyObjective).where(WeeklyObjective.created_by_id == uid).values(created_by_id=None))
+    db.execute(update(ResearchSession).where(ResearchSession.user_id == uid).values(user_id=None))
+    db.execute(update(Bookmark).where(Bookmark.created_by_id == uid).values(created_by_id=None))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == uid))
     email = user.email.lower()
     db.execute(

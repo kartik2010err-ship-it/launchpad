@@ -86,6 +86,19 @@ await page.reload();
 await page.getByText("1 of 1 done").waitFor({ timeout: 10000 }).catch(() => {});
 step("the ticked objective is still there after reload", (await page.getByText("1 of 1 done").count()) > 0);
 
+// 3c. Notebook bookmarks
+await page.goto(`${BASE}/projects/${pid}/notebook`);
+await page.getByRole("button", { name: "Bookmarks" }).click();
+await page.getByRole("button", { name: "Add bookmark" }).click();
+await page.getByLabel("Link").fill("example.org/paper");
+await page.getByLabel("Title").fill("Germination study");
+await page.getByLabel("Tags").fill("background, methods");
+await page.getByRole("button", { name: "Save bookmark" }).click();
+await page.getByRole("link", { name: "Germination study" }).waitFor({ timeout: 5000 }).catch(() => {});
+step("a bookmark saves with its tags", (await page.getByRole("button", { name: /^methods/ }).count()) > 0);
+await page.getByPlaceholder("Search titles, notes, links and tags").fill("germination");
+step("bookmark search finds it", (await page.getByRole("link", { name: "Germination study" }).count()) === 1);
+
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));
 await page.goto(`${BASE}/projects/${pid}/rubric`);

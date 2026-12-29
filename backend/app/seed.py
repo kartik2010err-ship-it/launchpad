@@ -209,6 +209,14 @@ def run(reset: bool = True) -> None:
     is why the application never calls this.
     """
 
+    from app.services.ai.factory import offline_only
+
+    # Demo data is built with the offline engine: it must never spend real AI money.
+    with offline_only():
+        _build(reset)
+
+
+def _build(reset: bool) -> None:
     random.seed(11)
     if reset:
         reset_schema()

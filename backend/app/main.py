@@ -28,6 +28,7 @@ from app.api.routes import (
     planning,
     research_tools,
     graphs,
+    ai_usage,
     progress,
     projects,
     teams,
@@ -38,6 +39,7 @@ from app.core.config import get_settings
 from app.core.monitoring import capture, init_monitoring
 from app.db.bootstrap import ensure_database_ready, prepare_database
 from app.db.session import engine
+from app.services.ai.usage import RequesterMiddleware
 
 # Every model must be imported before the schema is prepared.
 from app.models import registry as _models  # noqa: F401
@@ -76,6 +78,7 @@ app.include_router(projects.router)
 app.include_router(planning.router)
 app.include_router(research_tools.router)
 app.include_router(graphs.router)
+app.include_router(ai_usage.router)
 app.include_router(progress.router)
 app.include_router(workspace.router)
 app.include_router(workspaces.router)
@@ -126,6 +129,9 @@ async def serve(request: Request, call_next):
     log.log(level, "%s %s -> %d in %.0fms [%s]", request.method, path, response.status_code, elapsed_ms, request_id)
     return response
 
+
+# Who is asking, for the AI ledger's per-student limit (see services/ai/usage.py).
+app.add_middleware(RequesterMiddleware)
 
 # Added after ``serve`` so it wraps it: even a 503 from the guard above reaches
 # a cross-origin frontend with CORS headers, instead of as an opaque failure.

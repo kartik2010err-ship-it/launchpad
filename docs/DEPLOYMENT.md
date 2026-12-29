@@ -218,6 +218,9 @@ into the website, so **they must never hold a secret**.
 | `ENVIRONMENT` | API | (leave unset) | `staging` | Staging only | Production is detected automatically. |
 | `AI_PROVIDER` | API | `heuristic` | `heuristic` | No | `anthropic` also needs `ANTHROPIC_API_KEY` (paid per use). |
 | `ANTHROPIC_API_KEY` | API | only if AI is on | only if AI is on | No | Sensitive. |
+| `AI_STUDENT_MONTHLY_LIMIT` | API | `40` | | No | Real AI requests each person gets per calendar month (UTC). After that, offline guidance until the 1st. |
+| `AI_MONTHLY_BUDGET_USD` | API | `10` | `2` | No | Real AI pauses for everyone once this month's estimated spend would pass this. |
+| `ANTHROPIC_MODEL` | API | (default is fine) | | No | Default `claude-sonnet-4-6`. A model the app has no price for is costed at $10 / $50 per million tokens, so the cap trips early, until `AI_PRICE_INPUT_PER_MTOK` and `AI_PRICE_OUTPUT_PER_MTOK` are set. |
 | `RESEND_API_KEY` | API | from Resend | optional | For emails | Sensitive. Without it password-reset emails are not sent. |
 | `EMAIL_FROM` | API | (default is fine) | | No | Default `Research Coach <no-reply@researchcoach.app>`. |
 | `SENTRY_DSN` | API | from Sentry | same DSN is fine | No | Turns on server error reports. |

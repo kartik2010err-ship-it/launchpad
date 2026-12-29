@@ -1503,3 +1503,18 @@ textarea:focus {
   text-align: left;
   max-width: 100%;
 }
+
+/* ------------------------------------------------------ AI allowance ---- */
+
+.ai-allowance {
+  font-size: 0.82rem;
+  margin: 0 0 0.4rem;
+}
+
+.ai-allowance--out {
+  border: 1px solid var(--rule-strong);
+  background: var(--surface-sunk);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+}

@@ -129,6 +129,7 @@ function AssistantPanel() {
         content: body,
         follow_ups: [],
         provider: null,
+        offline: false,
         created_at: new Date().toISOString(),
         guides: [],
       };
@@ -285,6 +286,12 @@ function AssistantPanel() {
               className={`turn ${message.role === "user" ? "turn--student" : "turn--judge"}`}
               key={message.id}
             >
+              {message.offline ? (
+                <p className="assistant__source">
+                  <span className="pill pill--inert">Offline guidance</span>
+                  <span>Built-in advice, not a live AI model.</span>
+                </p>
+              ) : null}
               <div className="assistant__body">{renderBody(message.content)}</div>
 
               {message.guides.length > 0 ? (

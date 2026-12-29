@@ -242,10 +242,12 @@ def _assistant_reply_impl(
         # A well-formed prose answer is still worth showing; only the structure was lost.
         cleaned = text.strip()
         if cleaned:
-            return AssistantReply(reply=cleaned, follow_ups=[], guide_ids=[])
+            return AssistantReply(reply=cleaned, follow_ups=[], guide_ids=[], offline=False)
         return fallback
     try:
-        return AssistantReply.model_validate(raw)
+        result = AssistantReply.model_validate(raw)
+        result.offline = False
+        return result
     except ValidationError:
         log.warning("assistant reply failed validation; falling back to the offline assistant")
         return fallback

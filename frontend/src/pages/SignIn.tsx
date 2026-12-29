@@ -257,10 +257,6 @@ export default function SignIn() {
           </p>
         )}
 
-        <p className="faint m-0">
-          Demo accounts use the password <code>coach1234</code> — try <code>ava@example.edu</code> for a weak project,{" "}
-          <code>priya@example.edu</code> for a strong one, or <code>mentor@example.edu</code> for the advisor view.
-        </p>
       </form>
     </main>
   );

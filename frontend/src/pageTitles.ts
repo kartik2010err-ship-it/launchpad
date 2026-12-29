@@ -35,7 +35,7 @@ const TITLES: [pattern: string, title: string][] = [
   ["/winning-projects", "Winning Projects"],
   ["/winning-projects/:winnerId", "Winning project"],
   ["/outreach", "Research Outreach"],
-  ["/assistant", "AI Research Assistant"],
+  ["/assistant", "Research Assistant"],
   ["/isef", "ISEF Project Explorer"],
   ["/isef/import", "Import ISEF projects"],
   ["/isef/:historicalId", "ISEF project"],
@@ -51,7 +51,7 @@ const TITLES: [pattern: string, title: string][] = [
   ["/projects/:projectId/judging", "Judge Practice"],
   ["/projects/:projectId/notebook", "Notebook"],
   ["/projects/:projectId/graphs", "Graphs"],
-  ["/projects/:projectId/assistant", "AI Research Assistant"],
+  ["/projects/:projectId/assistant", "Research Assistant"],
 ];
 
 export function titleFor(pathname: string): string {

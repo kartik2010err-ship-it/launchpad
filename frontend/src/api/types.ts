@@ -1213,3 +1213,15 @@ export interface Graph extends GraphCreate {
   created_at: string;
   updated_at: string;
 }
+
+export type BoardPanel = "left" | "centre" | "right";
+
+export interface PosterBoard {
+  panels: Record<BoardPanel, string[]>;
+}
+
+export interface PosterDraft {
+  layout_key: string | null;
+  sections: Record<string, string>;
+  board: PosterBoard | null;
+}

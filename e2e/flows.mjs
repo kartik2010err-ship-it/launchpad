@@ -113,6 +113,15 @@ await page.goto(`${BASE}/projects/${pid}/poster`);
 await page.getByText("Suggested figures").waitFor({ timeout: 8000 }).catch(() => {});
 step("the graph shows on the poster", (await page.locator(".card .chart__bar").count()) === 2);
 
+// 3e. Poster board: move a section, and it stays moved
+await page.getByRole("button", { name: "Move Hypothesis up" }).click();
+await page.getByText("Board saved").waitFor({ timeout: 5000 }).catch(() => {});
+await page.reload();
+await page.locator(".board__panel--left .board__item-name").first().waitFor({ timeout: 8000 }).catch(() => {});
+const left = await page.locator(".board__panel--left .board__item-name").allInnerTexts();
+step("a moved poster section stays moved after reload", left.indexOf("Hypothesis") >= 0 && left.indexOf("Hypothesis") < left.indexOf("Background"));
+step("the graph is on the poster board", (await page.locator(".board__item--graph").count()) === 1);
+
 // 4. Expired session mid-use redirects to sign-in and back
 await page.evaluate(() => localStorage.setItem("research-coach-token", "forged.token"));
 await page.goto(`${BASE}/projects/${pid}/rubric`);

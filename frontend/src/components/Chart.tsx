@@ -176,9 +176,19 @@ function barPath(x: number, w: number, yBase: number, yEnd: number): string {
   return `M${x},${yBase}V${yEnd - r}Q${x},${yEnd} ${x + r},${yEnd}H${x + w - r}Q${x + w},${yEnd} ${x + w},${yEnd - r}V${yBase}Z`;
 }
 
-export default function Chart({ spec, compact = false }: { spec: ChartSpec; compact?: boolean }) {
+export default function Chart({
+  spec,
+  compact = false,
+  fixedWidth,
+}: {
+  spec: ChartSpec;
+  compact?: boolean;
+  /** Draw at this width instead of measuring the container (printing). */
+  fixedWidth?: number;
+}) {
   const data = useMemo(() => prepare(spec), [spec]);
-  const [wrapRef, width] = useWidth<HTMLDivElement>();
+  const [wrapRef, measured] = useWidth<HTMLDivElement>();
+  const width = fixedWidth ?? measured;
   const [tip, setTip] = useState<Tip | null>(null);
   const [showTable, setShowTable] = useState(false);
   const [crossX, setCross] = useState<number | null>(null);
@@ -508,7 +518,7 @@ export default function Chart({ spec, compact = false }: { spec: ChartSpec; comp
         </ul>
       )}
       <div className="chart__plot" ref={wrapRef}>
-        <svg width={width} height={height} role="group" aria-label={description}>
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={description}>
           <title>{description}</title>
           {yDom.ticks.map((t) => (
             <g key={`y${t}`}>

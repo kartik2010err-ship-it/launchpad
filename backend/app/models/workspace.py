@@ -119,6 +119,10 @@ class PosterDraft(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     layout_key: Mapped[str | None] = mapped_column(String(40), default=None)
     sections: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Where each section and graph sits on the tri-fold board:
+    # {"panels": {"left": [...], "centre": [...], "right": [...]}} with items
+    # "s:<section key>" or "g:<graph id>". None until the student arranges it.
+    board: Mapped[dict | None] = mapped_column(JSON, default=None, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )

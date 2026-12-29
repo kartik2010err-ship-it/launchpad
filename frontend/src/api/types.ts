@@ -928,6 +928,8 @@ export interface AssistantMessage {
   content: string;
   follow_ups: string[];
   provider: string | null;
+  /** True when the built-in offline mentor wrote this turn, not a live AI model. */
+  offline: boolean;
   created_at: string;
   guides: AssistantGuideRef[];
 }

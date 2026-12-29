@@ -585,6 +585,14 @@ _WEAKNESS = re.compile(
 
 
 def reply(message: str, context: dict | None, history: list | None = None) -> AssistantReply:
+    """The offline mentor's answer, marked as offline so the UI can say so."""
+
+    result = _reply(message, context, history)
+    result.offline = True
+    return result
+
+
+def _reply(message: str, context: dict | None, history: list | None = None) -> AssistantReply:
     """Route one student message to a mentor response."""
 
     text = (message or "").strip()

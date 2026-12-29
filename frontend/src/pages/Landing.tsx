@@ -50,9 +50,9 @@ export default function Landing() {
               Turn a research idea into a competition-ready project.
             </h1>
             <p className="landing__lede">
-              Plan, evaluate, manage, and improve science fair projects with AI-powered
-              research coaching, competition timelines, rubric feedback, poster guidance,
-              and collaborative workspaces.
+              Plan, evaluate, manage, and improve science fair projects with research
+              coaching, competition timelines, rubric feedback, poster guidance, and
+              collaborative workspaces.
             </p>
             <div className="landing__cta-row">
               <button className="btn btn--lg" onClick={go("/sign-in?mode=up&intent=project")}>

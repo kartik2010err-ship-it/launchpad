@@ -243,7 +243,9 @@ def send(
         content=result.reply,
         follow_ups=list(result.follow_ups or []),
         guide_ids=valid_ids,
-        provider=getattr(provider, "name", None),
+        # The engine that actually wrote it: a failed live call that fell back
+        # to the offline mentor is recorded as offline, not as the AI.
+        provider="heuristic" if result.offline else getattr(provider, "name", None),
     )
     db.add(reply_row)
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class AssistantReply(BaseModel):
@@ -27,6 +27,9 @@ class AssistantReply(BaseModel):
         max_length=3,
         description="Research Library guide ids to recommend. Ids only, never URLs.",
     )
+    # Set by the code that produced the reply, never by a model: True when the
+    # built-in offline engine wrote it, including when a live AI call failed.
+    offline: bool = Field(default=False, exclude=True)
 
 
 class GuideReference(BaseModel):
@@ -49,6 +52,15 @@ class MessageOut(BaseModel):
     provider: str | None = None
     created_at: datetime
     guides: list[GuideReference] = Field(default_factory=list)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def offline(self) -> bool:
+        """An assistant turn not written by a live AI model. Every reply so far
+        has come from the built-in offline mentor, so anything not recorded as
+        the AI counts as offline."""
+
+        return self.role == "assistant" and self.provider != "anthropic"
 
 
 class ConversationSummary(BaseModel):

@@ -84,7 +84,11 @@ whatever database it is given.
 Previews use their own permanent database: a **separate Neon project**
 (`research-coach-preview`), with its `DATABASE_URL` and its own `SECRET_KEY`
 set in Vercel for **Preview only**. Leave `SEED_DEMO_DATA` unset there, so it
-holds the made-up demo accounts and nothing else. Do not use a Neon *branch* of
+holds the made-up demo accounts and nothing else. They all use the password
+`coach1234`: try `ava@example.edu` for a weak project, `priya@example.edu` for a
+strong one, or `mentor@example.edu` for the advisor view. The sign-in page no
+longer lists them, and production has `SEED_DEMO_DATA=false` and no demo
+accounts. Do not use a Neon *branch* of
 production for this: a branch starts as a full copy of every student's data.
 All preview deployments share this database, so a branch that adds a
 migration upgrades it for every preview.

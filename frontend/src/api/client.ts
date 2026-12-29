@@ -403,8 +403,8 @@ export const api = {
     post<T.AssistantConversation>("/assistant/conversations", { project_id: projectId ?? null }),
   assistantConversation: (id: number) =>
     get<T.AssistantConversation>(`/assistant/conversations/${id}`),
-  sendAssistantMessage: (id: number, content: string) =>
-    post<T.AssistantMessage>(`/assistant/conversations/${id}/messages`, { content }),
+  sendAssistantMessage: (id: number, content: string, attachment?: T.AttachmentIn | null) =>
+    post<T.AssistantMessage>(`/assistant/conversations/${id}/messages`, { content, attachment: attachment ?? null }),
   shareAssistantConversation: (id: number, shared: boolean) =>
     patch<T.AssistantConversation>(`/assistant/conversations/${id}/share`, {
       shared_with_team: shared,

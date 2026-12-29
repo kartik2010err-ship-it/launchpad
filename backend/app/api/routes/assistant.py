@@ -29,7 +29,7 @@ from app.schemas.assistant import (
     ShareIn,
     SuggestedAction,
 )
-from app.services import assistant_context, research_assistant_service, workspace_service
+from app.services import assistant_context, material, research_assistant_service, workspace_service
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -134,7 +134,11 @@ def send_message(
 ) -> MessageOut:
     conversation = _owned(db, conversation_id, user)
     project = _project_of(db, conversation, user)
-    reply = research_assistant_service.send(db, conversation, project, payload.content)
+    material_pair = None
+    if payload.attachment is not None:
+        a = payload.attachment
+        material_pair = material.resolve(db, project, a.kind, a.id, a.title, a.text)
+    reply = research_assistant_service.send(db, conversation, project, payload.content, material_pair)
     return MessageOut(
         id=reply.id,
         role=reply.role,

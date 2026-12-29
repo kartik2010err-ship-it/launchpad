@@ -9,6 +9,7 @@ that fails validation can be discarded in favour of the offline one.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
@@ -52,6 +53,7 @@ class MessageOut(BaseModel):
     provider: str | None = None
     created_at: datetime
     guides: list[GuideReference] = Field(default_factory=list)
+    attachment: "AttachmentOut | None" = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -125,8 +127,24 @@ class NewConversationIn(BaseModel):
     title: str | None = None
 
 
+class AttachmentIn(BaseModel):
+    """Something to ask about: a graph or bookmark in the project, or a pasted passage."""
+
+    kind: Literal["graph", "bookmark", "passage"]
+    id: int | None = None
+    title: str | None = Field(default=None, max_length=200)
+    text: str | None = Field(default=None, max_length=8000)
+
+
+class AttachmentOut(BaseModel):
+    kind: str
+    title: str
+    id: int | None = None
+
+
 class SendMessageIn(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
+    attachment: AttachmentIn | None = None
 
 
 class ShareIn(BaseModel):
@@ -134,3 +152,6 @@ class ShareIn(BaseModel):
 
 
 ConversationDetail.model_rebuild()
+
+
+MessageOut.model_rebuild()

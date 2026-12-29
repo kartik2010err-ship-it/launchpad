@@ -347,54 +347,59 @@ function GraphCard({
             {graph.source_name ? `From ${graph.source_name} · ` : ""}
             {graph.rows.length} rows
           </p>
-          {canEdit && (
-            <div className="row graph__actions">
-              <button
-                type="button"
-                className={`btn btn--small${graph.on_poster ? " btn--quiet" : ""}`}
-                disabled={busy}
-                onClick={() => run(() => api.updateGraph(projectId, graph.id, { on_poster: !graph.on_poster }))}
-              >
-                {graph.on_poster ? "Remove from poster" : "Add to poster"}
-              </button>
-              <button
-                type="button"
-                className="btn btn--quiet btn--small"
-                onClick={() =>
-                  setEditing({
-                    title: graph.title,
-                    kind: graph.kind,
-                    x_column: graph.x_column,
-                    y_columns: graph.y_columns,
-                    x_label: graph.x_label,
-                    y_label: graph.y_label,
-                    caption: graph.caption,
-                  })
-                }
-              >
-                Edit
-              </button>
-              {confirmDelete ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--danger btn--small"
-                    disabled={busy}
-                    onClick={() => run(() => api.deleteGraph(projectId, graph.id))}
-                  >
-                    Delete “{graph.title}”
-                  </button>
-                  <button type="button" className="btn btn--quiet btn--small" onClick={() => setConfirmDelete(false)}>
-                    Keep it
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="btn btn--quiet btn--small" onClick={() => setConfirmDelete(true)}>
-                  Delete
+          <div className="row graph__actions">
+            <Link className="btn btn--ghost btn--small" to={`../assistant?graph=${graph.id}`}>
+              Ask about this graph
+            </Link>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  className={`btn btn--small${graph.on_poster ? " btn--quiet" : ""}`}
+                  disabled={busy}
+                  onClick={() => run(() => api.updateGraph(projectId, graph.id, { on_poster: !graph.on_poster }))}
+                >
+                  {graph.on_poster ? "Remove from poster" : "Add to poster"}
                 </button>
-              )}
-            </div>
-          )}
+                <button
+                  type="button"
+                  className="btn btn--quiet btn--small"
+                  onClick={() =>
+                    setEditing({
+                      title: graph.title,
+                      kind: graph.kind,
+                      x_column: graph.x_column,
+                      y_columns: graph.y_columns,
+                      x_label: graph.x_label,
+                      y_label: graph.y_label,
+                      caption: graph.caption,
+                    })
+                  }
+                >
+                  Edit
+                </button>
+                {confirmDelete ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--danger btn--small"
+                      disabled={busy}
+                      onClick={() => run(() => api.deleteGraph(projectId, graph.id))}
+                    >
+                      Delete “{graph.title}”
+                    </button>
+                    <button type="button" className="btn btn--quiet btn--small" onClick={() => setConfirmDelete(false)}>
+                      Keep it
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn--quiet btn--small" onClick={() => setConfirmDelete(true)}>
+                    Delete
+                  </button>
+                )}
+              </>
+            )}
+          </div>
           {graph.on_poster && (
             <p className="faint m-0">
               Shown in the Figures part of your <Link to="../poster">poster</Link>.

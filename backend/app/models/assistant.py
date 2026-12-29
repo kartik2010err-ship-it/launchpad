@@ -77,6 +77,9 @@ class AIMessage(Base):
     follow_ups: Mapped[list] = mapped_column(JSON, default=list)
     # Which provider produced an assistant turn, so a mixed thread stays honest.
     provider: Mapped[str | None] = mapped_column(String(40), default=None)
+    # What a student turn was about, if they attached something:
+    # {"kind": "graph"|"bookmark", "id", "title"} or {"kind": "passage", "title", "text"}.
+    attachment: Mapped[dict | None] = mapped_column(JSON, default=None, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

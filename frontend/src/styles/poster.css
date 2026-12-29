@@ -880,7 +880,8 @@ textarea:focus {
 /* Categorical slots from the validated reference palette (light and dark
    steps of the same hues). Text never takes a series colour. */
 
-.chart {
+.chart,
+.chart-thumb {
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -893,7 +894,8 @@ textarea:focus {
 }
 
 @media (prefers-color-scheme: dark) {
-  .chart {
+  .chart,
+  .chart-thumb {
     --series-1: #338ced;
     --series-2: #e76624;
     --series-3: #00a888;
@@ -1265,9 +1267,79 @@ textarea:focus {
   top: -5px;
 }
 
+.board__item-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
 .board__item-name {
   font-weight: 700;
   font-size: 0.88rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Drag handle: laptops only (touch screens can't drag; they use the arrows). */
+.board__handle {
+  display: none;
+  flex: none;
+  color: var(--ink-soft);
+  padding: 0.1rem 0.1rem 0;
+  cursor: grab;
+}
+
+.board__handle svg {
+  display: block;
+  fill: currentColor;
+}
+
+.board__item-text {
+  white-space: pre-line;
+}
+
+.board__item-meta {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  margin-top: 0.25rem;
+}
+
+/* A section with nothing written yet: lighter, so drafted work stands out. */
+.board__item--empty {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--rule-strong);
+}
+
+.board__item--empty .board__item-name {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.chart-thumb {
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
+  aspect-ratio: 5 / 2;
+  margin-top: 0.35rem;
+  background: var(--surface-sunk);
+  border-radius: 4px;
+}
+
+.chart-thumb__base {
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.chart-thumb--empty {
+  max-width: none;
+  aspect-ratio: auto;
+  padding: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
 }
 
 .assistant__pinned > span {
@@ -1311,6 +1383,56 @@ textarea:focus {
 
 .board__moves button:hover:not(:disabled) {
   background: var(--surface-sunk);
+}
+
+/* On laptops (a mouse or trackpad), the arrows appear on hover or keyboard focus.
+   They take the place of the card's last line (word count, or graph type), which
+   is kept tall enough to hold them, so the card never changes size and the name
+   and text stay readable. Touch screens keep them visible all the time. */
+@media (hover: hover) and (pointer: fine) {
+  .board__item[draggable="true"] .board__handle {
+    display: block;
+  }
+  .board__item[draggable="true"] .board__item-head {
+    margin-left: -0.15rem;
+  }
+  .board__item[draggable="true"] .board__item-meta {
+    min-height: 1.85rem;
+    display: flex;
+    align-items: center;
+    margin-top: 0.15rem;
+  }
+  .board__moves {
+    position: absolute;
+    left: 0.4rem;
+    right: 0.4rem;
+    bottom: 0.4rem;
+    margin: 0;
+    background: var(--surface);
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+  .board__moves button {
+    min-width: 1.75rem;
+    min-height: 1.75rem;
+  }
+  .board__item:hover .board__moves,
+  .board__item:focus-within .board__moves {
+    opacity: 1;
+  }
+  .board__item[draggable="true"]:hover .board__item-meta,
+  .board__item[draggable="true"]:focus-within .board__item-meta {
+    color: transparent;
+  }
+  .board__item.is-dragging .board__moves {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board__moves {
+    transition: none;
+  }
 }
 
 .board__empty {

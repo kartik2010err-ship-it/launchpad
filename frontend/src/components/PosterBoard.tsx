@@ -1,6 +1,7 @@
 import { DragEvent, useState } from "react";
 import type { BoardPanel, Graph, PosterBoard as Board, PosterSectionGuide } from "../api/types";
 import { HEADER_KEYS, PANELS, PANEL_NAMES, wordCount } from "../lib/board";
+import ChartThumb from "./ChartThumb";
 
 interface Props {
   board: Board;
@@ -13,11 +14,6 @@ interface Props {
 }
 
 type Drop = { panel: BoardPanel; index: number } | null;
-
-function snippet(text: string, words = 22): string {
-  const parts = text.trim().split(/\s+/);
-  return parts.length > words ? parts.slice(0, words).join(" ").replace(/[.,;:!?]+$/, "") + "…" : text.trim();
-}
 
 export default function PosterBoard({ board, sections, texts, graphs, canEdit, projectTitle, onChange }: Props) {
   const [dragging, setDragging] = useState<string | null>(null);
@@ -117,7 +113,7 @@ export default function PosterBoard({ board, sections, texts, graphs, canEdit, p
                     return (
                       <li
                         key={item}
-                        className={`board__item${isGraph ? " board__item--graph" : ""}${dragging === item ? " is-dragging" : ""}${showLine ? " drop-before" : ""}`}
+                        className={`board__item${isGraph ? " board__item--graph" : ""}${!isGraph && !words ? " board__item--empty" : ""}${dragging === item ? " is-dragging" : ""}${showLine ? " drop-before" : ""}`}
                         draggable={canEdit}
                         onDragStart={(e) => {
                           e.dataTransfer.setData("text/plain", item);
@@ -130,20 +126,43 @@ export default function PosterBoard({ board, sections, texts, graphs, canEdit, p
                         }}
                         onDragOver={(e) => onItemDragOver(e, panel, index)}
                       >
-                        <div className="board__item-name">{name(item)}</div>
+                        <div className="board__item-head">
+                          {canEdit && (
+                            <span className="board__handle" aria-hidden="true" title="Drag to move">
+                              <svg viewBox="0 0 10 16" width="10" height="16">
+                                {[3, 8, 13].flatMap((y) => [<circle key={`a${y}`} cx="2.5" cy={y} r="1.4" />, <circle key={`b${y}`} cx="7.5" cy={y} r="1.4" />])}
+                              </svg>
+                            </span>
+                          )}
+                          <div className="board__item-name">{name(item)}</div>
+                        </div>
                         {isGraph ? (
-                          <div className="board__item-text faint">
-                            {graph ? `${graph.kind} graph · ${graph.rows.length} rows` : "Graph"}
-                          </div>
+                          graph ? (
+                            <>
+                              <ChartThumb spec={graph} />
+                              <div className="board__item-meta faint">
+                                {graph.kind === "scatter" ? "Scatter plot" : graph.kind === "line" ? "Line graph" : "Bar graph"} · {graph.rows.length}{" "}
+                                {graph.rows.length === 1 ? "row" : "rows"}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="board__item-meta faint">This graph was deleted.</div>
+                          )
                         ) : words ? (
-                          <div className="board__item-text">{snippet(text)}</div>
+                          <>
+                            <div className="board__item-text">{text.trim()}</div>
+                            <div className="board__item-meta faint">
+                              {words} {words === 1 ? "word" : "words"}
+                              {guide ? ` · aim for about ${guide.target_words}` : ""}
+                            </div>
+                          </>
                         ) : (
-                          <div className="board__item-text faint">
+                          <div className="board__item-meta">
                             Not drafted yet{guide ? ` · aim for about ${guide.target_words} words` : ""}
                           </div>
                         )}
                         {canEdit && (
-                          <div className="board__moves">
+                          <div className="board__moves" role="group" aria-label={`Move ${name(item)}`}>
                             <button type="button" aria-label={`Move ${name(item)} up`} disabled={index === 0} onClick={() => move(item, panel, index - 1)}>
                               ↑
                             </button>

@@ -121,6 +121,16 @@ await page.locator(".board__panel--left .board__item-name").first().waitFor({ ti
 const left = await page.locator(".board__panel--left .board__item-name").allInnerTexts();
 step("a moved poster section stays moved after reload", left.indexOf("Hypothesis") >= 0 && left.indexOf("Hypothesis") < left.indexOf("Background"));
 step("the graph is on the poster board", (await page.locator(".board__item--graph").count()) === 1);
+step("the graph's card shows a picture of the graph", (await page.locator(".board__item--graph svg.chart-thumb rect").count()) === 2);
+const hypothesisCard = page.locator(".board__item", { has: page.locator(".board__item-name", { hasText: /^Hypothesis$/ }) });
+step("an empty section looks lighter on the board", /board__item--empty/.test((await hypothesisCard.getAttribute("class")) ?? ""));
+await page.locator(".card", { has: page.getByRole("heading", { name: "Hypothesis", exact: true }) }).locator("textarea").first()
+  .fill("If the mesh is finer, it will catch more fibres.\n\nI expect the 50 µm mesh to catch the most.");
+await page.waitForTimeout(300);
+const drafted = await hypothesisCard.locator(".board__item-text").innerText().catch(() => "");
+step("a drafted section shows its full text on the board",
+  drafted.includes("If the mesh is finer") && drafted.includes("I expect the 50 µm mesh to catch the most.") &&
+  !/board__item--empty/.test((await hypothesisCard.getAttribute("class")) ?? ""), drafted.slice(0, 80));
 
 // 3f. Ask the assistant about the graph: the offline answer is worked out from its numbers
 await page.goto(`${BASE}/projects/${pid}/graphs`);
@@ -180,6 +190,37 @@ await dp.locator(".assistant__starters").getByRole("button", { name: "What does 
 await dp.waitForFunction((n) => document.querySelectorAll(".assistant__body").length >= n + 2, dBefore, { timeout: 15000 }).catch(() => {});
 covered = await coveredButtons(dp);
 step("laptop: suggestions after a reply aren't covered", covered.length === 0, covered.join(" | "));
+
+// Poster board on a laptop: arrows appear on hover or keyboard focus, with a drag handle.
+await dp.goto(`${BASE}/projects/${pid}/poster`);
+const card = dp.locator(".board__panel--left .board__item").nth(1);
+await card.waitFor({ timeout: 8000 }).catch(() => {});
+const arrows = () => card.locator(".board__moves").evaluate((e) => getComputedStyle(e).opacity);
+step("laptop: board cards have a drag handle", await card.locator(".board__handle").isVisible());
+await dp.mouse.move(5, 5);
+await dp.waitForTimeout(250);
+step("laptop: move arrows are hidden until needed", (await arrows()) === "0");
+await card.hover();
+await dp.waitForTimeout(250);
+step("laptop: move arrows appear on hover", (await arrows()) === "1");
+await dp.mouse.move(5, 5);
+await card.getByRole("button", { name: /^Move .* down$/ }).focus();
+await dp.waitForTimeout(250);
+step("laptop: move arrows appear on keyboard focus", (await arrows()) === "1");
+
+// On a touch screen the arrows stay visible and there's no drag handle (touch can't drag).
+const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await ctx.storageState() });
+const tp = await touch.newPage();
+tp.on("pageerror", (e) => errors.push(e.message));
+await tp.goto(`${BASE}/projects/${pid}/poster`);
+const tcard = tp.locator(".board__panel--left .board__item").first();
+await tcard.waitFor({ timeout: 8000 }).catch(() => {});
+step("phone: move arrows are always visible, no drag handle",
+  (await tcard.locator(".board__moves").evaluate((e) => getComputedStyle(e).opacity)) === "1" && !(await tcard.locator(".board__handle").isVisible()));
+await tcard.getByRole("button", { name: /^Move .* down$/ }).tap();
+await tp.getByText("Board saved").waitFor({ timeout: 5000 }).catch(() => {});
+step("phone: tapping an arrow moves the section", (await tp.getByText("Board saved").count()) === 1);
+await touch.close();
 await desk.close();
 
 // 4. Expired session mid-use redirects to sign-in and back

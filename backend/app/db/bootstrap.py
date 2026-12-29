@@ -35,6 +35,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from sqlalchemy import URL, String, Text, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, mapped_column
@@ -103,10 +104,31 @@ def migrate_to_head() -> None:
         command.upgrade(config, "head")
 
 
+def known_revision(revision: str) -> bool:
+    """Whether this code's migrations include ``revision``."""
+    try:
+        return ScriptDirectory.from_config(alembic_config()).get_revision(revision) is not None
+    except CommandError:
+        return False
+
+
 def prepare_database(force: bool = False) -> None:
     """Migrate to the newest revision, then seed a never-used database."""
 
-    if not force and current_revision() == head_revision():
+    revision = current_revision()
+    if not force and revision == head_revision():
+        return
+    if revision is not None and not known_revision(revision):
+        # A newer deployment has already migrated this database: an older
+        # deployment after a rollback, or a preview of an earlier branch
+        # sharing the preview database. Migrations are additive, so older
+        # code still works with the newer schema. Trying to "upgrade" would
+        # fail on the unknown revision and take every request down with it.
+        log.warning(
+            "Database is at migration %s, which is newer than this code (latest %s); leaving it as it is.",
+            revision,
+            head_revision(),
+        )
         return
     migrate_to_head()
     if get_settings().seed_demo_data:

@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     ai_student_monthly_limit: int = 40
     # Real AI pauses for everyone once this month's estimated spend, plus the
     # most the next request could cost, would pass this many US dollars.
-    ai_monthly_budget_usd: float = 25.0
+    ai_monthly_budget_usd: float = 10.0
     # Price overrides in US dollars per million tokens, for a model not in the
     # built-in price list (app/services/ai/usage.py).
     ai_price_input_per_mtok: float | None = None

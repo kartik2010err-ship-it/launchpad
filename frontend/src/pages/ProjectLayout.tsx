@@ -47,7 +47,10 @@ const SECTION_GROUPS: { heading: string; links: [string, string][] }[] = [
   },
   {
     heading: "Experiment",
-    links: [["notebook", "Research notebook"]],
+    links: [
+      ["notebook", "Research notebook"],
+      ["graphs", "Graphs"],
+    ],
   },
   {
     heading: "Competition",

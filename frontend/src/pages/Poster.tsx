@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import Chart from "../components/Chart";
 import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
@@ -71,6 +73,8 @@ export default function Poster() {
   const { project } = useProject();
   const plan = useAsync(() => api.posterPlan(project.id), [project.id]);
   const saved = useAsync(() => api.getPoster(project.id), [project.id]);
+  const graphs = useAsync(() => api.graphs(project.id), [project.id]);
+  const posterGraphs = (graphs.data ?? []).filter((g) => g.on_poster);
 
   const [sections, setSections] = useState<Record<string, string>>({});
   const [layoutKey, setLayoutKey] = useState<string | null>(null);
@@ -260,6 +264,27 @@ export default function Poster() {
       })}
 
       <h2>Figures</h2>
+      {posterGraphs.length > 0 ? (
+        <div className="grid-2">
+          {posterGraphs.map((g) => (
+            <Card key={g.id} title={g.title}>
+              <Chart spec={g} compact />
+              {g.caption && <p className="graph__caption">{g.caption}</p>}
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">
+          Your own graphs appear here once you choose <strong>Add to poster</strong> on the{" "}
+          <Link to="../graphs">Graphs</Link> page.
+        </p>
+      )}
+      {posterGraphs.length > 0 && (
+        <p className="faint">
+          Change or remove these on the <Link to="../graphs">Graphs</Link> page.
+        </p>
+      )}
+      <h3>Suggested figures</h3>
       {plan.data.figures.length === 0 ? (
         <Callout tone="note">
           <p className="mb-0">

@@ -199,6 +199,11 @@ export const api = {
   deleteResearchSession: (id: number, sessionId: number) =>
     request<void>(`/projects/${id}/research-sessions/${sessionId}`, { method: "DELETE" }),
   bookmarks: (id: number) => get<T.Bookmark[]>(`/projects/${id}/bookmarks`),
+  graphs: (id: number) => get<T.Graph[]>(`/projects/${id}/graphs`),
+  addGraph: (id: number, payload: T.GraphCreate) => post<T.Graph>(`/projects/${id}/graphs`, payload),
+  updateGraph: (id: number, graphId: number, payload: Partial<T.GraphSettings & { on_poster: boolean }>) =>
+    patch<T.Graph>(`/projects/${id}/graphs/${graphId}`, payload),
+  deleteGraph: (id: number, graphId: number) => request<void>(`/projects/${id}/graphs/${graphId}`, { method: "DELETE" }),
   addBookmark: (id: number, payload: { url: string; title: string; note?: string; tags: string[] }) =>
     post<T.Bookmark>(`/projects/${id}/bookmarks`, payload),
   updateBookmark: (id: number, bookmarkId: number, payload: Partial<{ url: string; title: string; note: string; tags: string[] }>) =>

@@ -193,6 +193,18 @@ export const api = {
   undoMilestone: (id: number, key: string) =>
     request<T.ProjectProgress>(`/projects/${id}/milestones/${key}`, { method: "DELETE" }),
   thisWeek: (id: number) => get<T.WeeklyPlan>(`/projects/${id}/this-week`),
+  objectives: (id: number, week: string) =>
+    get<T.WeeklyObjective[]>(`/projects/${id}/objectives?week=${encodeURIComponent(week)}`),
+  objectivesBetween: (id: number, start: string, end: string) =>
+    get<T.WeeklyObjective[]>(
+      `/projects/${id}/objectives?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+    ),
+  addObjective: (id: number, weekStart: string, text: string) =>
+    post<T.WeeklyObjective>(`/projects/${id}/objectives`, { week_start: weekStart, text }),
+  updateObjective: (id: number, objectiveId: number, payload: { text?: string; done?: boolean }) =>
+    patch<T.WeeklyObjective>(`/projects/${id}/objectives/${objectiveId}`, payload),
+  deleteObjective: (id: number, objectiveId: number) =>
+    request<void>(`/projects/${id}/objectives/${objectiveId}`, { method: "DELETE" }),
   checklist: (id: number) =>
     get<{ groups: Record<string, { key: string; label: string; done: boolean; source: T.RequirementSource; due_date: string | null }[]> }>(
       `/projects/${id}/checklist`,

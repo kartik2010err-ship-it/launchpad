@@ -1157,3 +1157,12 @@ export interface ProjectProgress {
   milestones: MilestoneItem[];
   can_edit: boolean;
 }
+
+/** A goal the student set for one week. ``week_start`` is that week's Monday (YYYY-MM-DD). */
+export interface WeeklyObjective {
+  id: number;
+  week_start: string;
+  text: string;
+  done_at: string | null;
+  created_at: string;
+}

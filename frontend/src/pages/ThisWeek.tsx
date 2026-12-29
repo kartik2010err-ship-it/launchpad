@@ -5,6 +5,7 @@ import { useProject } from "./ProjectLayout";
 import QuestionHero from "../components/QuestionHero";
 import MentorThread from "../components/MentorThread";
 import ProgressCard from "../components/ProgressCard";
+import WeeklyObjectives from "../components/WeeklyObjectives";
 import {
   Callout,
   Card,
@@ -29,6 +30,8 @@ export default function ThisWeek() {
       <QuestionHero project={project} />
 
       <ProgressCard projectId={project.id} />
+
+      <WeeklyObjectives projectId={project.id} />
 
       {week.loading && <Loading what="Working out this week" />}
       {week.error && <ErrorNote message={week.error} />}

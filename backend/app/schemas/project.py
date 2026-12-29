@@ -334,3 +334,28 @@ class PosterDraftOut(ORMModel):
 class MockJudgeMessage(BaseModel):
     answer: str | None = None
     finish: bool = False
+
+
+# --------------------------------------------------------------------------- #
+# Weekly objectives
+# --------------------------------------------------------------------------- #
+
+
+class WeeklyObjectiveCreate(BaseModel):
+    week_start: date
+    text: str = Field(min_length=1, max_length=300)
+
+
+class WeeklyObjectiveUpdate(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=300)
+    done: bool | None = None
+
+
+class WeeklyObjectiveOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    week_start: date
+    text: str
+    done_at: datetime | None
+    created_at: datetime

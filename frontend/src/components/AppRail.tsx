@@ -86,7 +86,7 @@ export default function AppRail({ projectId, subtitle, children }: Props) {
         )}
         <Link
           to={projectId ? `/projects/${projectId}/assistant` : "/assistant"}
-          label="AI Research Assistant"
+          label="Research Assistant"
         />
       </Group>
 

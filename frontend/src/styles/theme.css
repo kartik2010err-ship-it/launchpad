@@ -2064,7 +2064,19 @@ textarea:focus {
   color: var(--ink);
 }
 
-.assistant__item-title {
+/* Long titles end in "…" instead of stretching the sidebar. Flex children
+   refuse to shrink below their text unless min-width is 0. */
+.assistant__rail,
+.assistant__list,
+.assistant__list li,
+.assistant__item {
+  min-width: 0;
+}
+
+.assistant__item-title,
+.assistant__item .faint {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -239,6 +239,7 @@ function AssistantPanel() {
                 type="button"
                 className={`assistant__item${active?.id === row.id ? " is-active" : ""}`}
                 onClick={() => openConversation(row.id)}
+                title={row.title}
               >
                 <span className="assistant__item-title">{row.title}</span>
                 <span className="faint">

@@ -55,8 +55,15 @@ const hasScore = /\b\d{1,3}\b/.test(await page.locator("main, .main, #root").fir
 step("evaluation renders on analysis page", hasScore && errors.length === 0);
 
 // Client-side navigation (no reload) updates the tab title too.
-await page.getByRole("link", { name: "Research Assistant" }).first().click();
+// On a phone the navigation sits behind the Menu button, as a user finds it.
+const menu = page.getByRole("button", { name: "Menu" });
+if (await menu.isVisible()) {
+  await menu.click();
+  step("the phone menu opens", await page.locator("#app-nav.is-open").isVisible());
+}
+await page.locator("#app-nav").getByRole("link", { name: "Research Assistant" }).first().click();
 await page.waitForURL(/assistant/, { timeout: 10000 }).catch(() => {});
+step("the phone menu closes after following a link", !(await page.locator("#app-nav.is-open").count()));
 title = await titleAfter("Research Assistant · Research Coach");
 step("tab title is right after clicking through to the assistant", title === "Research Assistant · Research Coach", title);
 

@@ -11,9 +11,12 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   }, [title]);
   return (
     <main className="legal-page">
-      <Link to="/" className="rail__brand auth-page__brand">
-        Research Coach
-        <span>Turn an idea into a research question you can defend</span>
+      <Link to="/" className="brand auth-page__brand">
+        <span className="brand__mark" aria-hidden="true" />
+        <span className="brand__text">
+          Research Coach
+          <span className="brand__sub">Turn an idea into a research question you can defend</span>
+        </span>
       </Link>
       <article className="card legal-page__body">
         <h1>{title}</h1>

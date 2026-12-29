@@ -1,0 +1,440 @@
+/* The landing page and the sign-in screens: the Poster design at full
+   volume. Sunflower yellow, ink, electric blue and white in full-width bands.
+   These screens are always the light poster, whatever the device's setting.
+   Text on yellow is always ink (13:1); white on blue is 5.3:1. */
+
+.pst {
+  --yellow: #ffd23f;
+  --ink: #121212;
+  --blue: #1e5bff;
+  --paper: #ffffff;
+  --field: var(--yellow);
+  --text: var(--ink);
+  background: var(--field);
+  color: var(--text);
+  font: 19px/1.55 "Archivo", system-ui, -apple-system, sans-serif;
+  font-variation-settings: "wdth" 100;
+  overflow-x: hidden; /* clip needs Safari 16 */
+  min-height: 100vh;
+}
+.pst * {
+  box-sizing: border-box;
+}
+.pst a {
+  color: inherit;
+}
+.pst h1,
+.pst h2,
+.pst h3 {
+  margin: 0;
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+}
+.pst-giant {
+  font-size: clamp(3.4rem, 10vw, 9.5rem);
+}
+.pst-big {
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+}
+.pst h3 {
+  font-size: 1.35rem;
+  line-height: 1.05;
+  margin-bottom: 0.5rem;
+}
+
+.pst-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px clamp(16px, 3vw, 36px);
+  border-bottom: 4px solid var(--text);
+}
+.pst-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 900;
+  font-variation-settings: "wdth" 125;
+  font-size: 1.2rem;
+}
+.pst-signin {
+  font-weight: 800;
+  text-decoration: none;
+  border: 3px solid var(--text);
+  padding: 8px 16px;
+  border-radius: 999px;
+}
+
+.pst-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: "title ." "side .";
+  gap: 0 clamp(16px, 3vw, 40px);
+  grid-template-rows: auto auto;
+  align-content: start;
+  padding: clamp(24px, 5vh, 56px) clamp(16px, 3vw, 36px) clamp(48px, 9vh, 96px);
+  min-height: min(calc(100vh - 66px), 820px);
+}
+.pst-hero .pst-giant {
+  grid-area: title;
+  font-size: clamp(3.2rem, 7.4vw, 7.2rem);
+}
+/* On wide screens the 3D canvas fills the whole hero, edge to edge, behind
+   the words; the scene places the molecule in the right half. Nothing can
+   be clipped by a box narrower than the screen. */
+.pst-stage {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+}
+.pst-stage .scene-fallback {
+  justify-content: flex-end;
+  padding-right: 6vw;
+}
+.pst-stage .scene-fallback svg {
+  width: min(44vw, 560px);
+}
+.pst-hero > :not(.pst-stage) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.pst-hero a {
+  pointer-events: auto;
+}
+.pst-hero__side {
+  grid-area: side;
+  align-self: start;
+  max-width: 30em;
+}
+.pst-hero__side p {
+  font-size: 1.4rem;
+  line-height: 1.45;
+  margin: 1.1rem 0 1.6rem;
+}
+.pst-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 20px;
+}
+.pst-tip {
+  font-weight: 700;
+}
+
+.pst-btn {
+  display: inline-block;
+  padding: 16px 30px;
+  background: var(--blue);
+  color: #fff !important;
+  font-weight: 900;
+  font-variation-settings: "wdth" 115;
+  text-decoration: none;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 5px 5px 0 var(--ink);
+  transition: transform 0.35s cubic-bezier(0.34, 1.8, 0.5, 1), box-shadow 0.35s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+.pst-btn:hover {
+  transform: translate(-2px, -2px) rotate(-1.5deg);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+.pst-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.pst-btn--outline {
+  margin-top: 36px;
+  background: var(--ink);
+}
+.pst-btn--ink {
+  background: var(--ink);
+  border-color: var(--yellow);
+  box-shadow: 5px 5px 0 var(--yellow);
+}
+.pst a:focus-visible {
+  outline: 4px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.pst-steps {
+  background: var(--blue);
+  color: #fff;
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+}
+.pst-steps__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  margin-top: 48px;
+}
+.pst-card {
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  padding: 24px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.pst-card p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.pst-card__n {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 14px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--yellow);
+  font-weight: 900;
+}
+.pst-lede {
+  max-width: 34em;
+  margin: 18px 0 0;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+}
+.pst-card:nth-child(3n + 2) {
+  transform: rotate(-1.2deg);
+}
+.pst-card:nth-child(3n) {
+  transform: rotate(1deg);
+}
+
+.pst-white {
+  background: var(--paper);
+  color: var(--ink);
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+}
+.pst-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+}
+.pst-list {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  font-size: clamp(1.25rem, 1.9vw, 1.55rem);
+  font-weight: 700;
+}
+.pst-list li {
+  padding: 14px 0;
+  border-bottom: 3px solid currentColor;
+}
+.pst-honest {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+.pst-sticker {
+  background: var(--yellow);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px 999px 999px 26px;
+  padding: 26px 30px;
+}
+.pst-sticker:nth-child(2) {
+  background: var(--blue);
+  color: #fff;
+  transform: rotate(2deg);
+}
+.pst-sticker p {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pst-clubs {
+  padding: clamp(64px, 12vh, 120px) clamp(16px, 3vw, 36px);
+  border-top: 4px solid var(--text);
+}
+.pst-clubs ul {
+  list-style: none;
+  margin: 36px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.pst-clubs li {
+  border: 3px solid var(--text);
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.pst-end {
+  background: var(--ink);
+  color: var(--yellow);
+  padding: clamp(80px, 16vh, 160px) clamp(16px, 3vw, 36px);
+}
+.pst-end .pst-giant {
+  margin-bottom: 2.2rem;
+}
+.pst-foot {
+  background: var(--ink);
+  color: #d8d8d8;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 24px clamp(16px, 3vw, 36px);
+  font-size: 0.95rem;
+}
+.pst-notice {
+  padding: 12px clamp(16px, 3vw, 36px);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Things arrive with a spring. */
+.pst [data-reveal] {
+  opacity: 0;
+  transform: translateY(40px) scale(0.94);
+  transition: opacity 0.5s ease, transform 0.75s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.pst [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+.pst-card[data-reveal].is-in:nth-child(3n + 2) {
+  transform: rotate(-1.2deg);
+}
+.pst-card[data-reveal].is-in:nth-child(3n) {
+  transform: rotate(1deg);
+}
+
+@media (max-width: 860px) {
+  .pst-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "stage" "side";
+    min-height: 0;
+  }
+  .pst-hero {
+    grid-template-rows: none;
+  }
+  .pst-stage {
+    grid-area: stage;
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    height: min(100vw, 440px);
+    margin: 0 calc(-1 * clamp(16px, 3vw, 36px));
+  }
+  .pst-stage .scene-fallback {
+    justify-content: center;
+    padding: 0;
+  }
+  .pst-stage .scene-fallback svg {
+    width: min(78vw, 380px);
+  }
+  .pst-hero__side p {
+    font-size: 1.25rem;
+  }
+  .pst-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pst [data-reveal],
+  .pst-btn {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------ sign-in and friends --- */
+
+/* Always the light poster: the card's tokens are pinned to light values so
+   blue links and ink text stay readable whatever the device setting. */
+.auth-page {
+  color-scheme: light;
+  --paper: #f1f1ec;
+  --surface: #ffffff;
+  --surface-sunk: #ebebe4;
+  --surface-raised: #fafaf7;
+  --ink: #141414;
+  --ink-soft: #45453f;
+  --ink-faint: #595954;
+  --rule: #dcdcd5;
+  --rule-strong: #a9a9a0;
+  --accent: #1e5bff;
+  --accent-hover: #1647d6;
+  --accent-soft: #e8eeff;
+  --on-accent: #ffffff;
+  --edge: #141414;
+  --hard: 3px 3px 0 #141414;
+  --flag: #b42318;
+  --flag-soft: #fde8e6;
+  --warn: #7a5200;
+  --warn-soft: #fff1b8;
+  --ok: #1f7a45;
+  --ok-soft: #e3f4ea;
+  min-height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: clamp(24px, 7vh, 72px) 16px 48px;
+  background: #ffd23f;
+  color: #141414;
+}
+.auth-page > * {
+  max-width: 460px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.auth-page__brand.brand {
+  margin-bottom: 22px;
+  padding: 0;
+  font-size: 1.15rem;
+}
+.auth-page .auth-page__brand .brand__sub {
+  white-space: normal;
+  color: #141414;
+  font-size: 0.92rem;
+}
+.auth-page > .card {
+  padding: clamp(20px, 3vw, 30px);
+  border: 3px solid #141414;
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 #141414;
+}
+.auth-page [role="tablist"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid #141414;
+  border-radius: 999px;
+}
+.auth-page [role="tab"] {
+  box-shadow: none;
+  border-color: transparent;
+}
+.auth-page [role="tab"][aria-selected="false"] {
+  background: transparent;
+}
+.auth-page [role="tab"][aria-selected="true"] {
+  background: #141414;
+  color: #ffd23f;
+}
+.auth-page .field__label,
+.auth-page legend.field__label {
+  font-weight: 700;
+}
+.auth-page button[type="submit"] {
+  width: 100%;
+  min-height: 50px;
+  font-size: 1.05rem;
+}

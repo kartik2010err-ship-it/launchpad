@@ -6,6 +6,8 @@ import { EnvironmentBanner } from "./components/AppStates";
 import { RouteTitle } from "./pageTitles";
 import { AuthProvider } from "./state/auth";
 import "./styles/theme.css";
+import "./styles/poster.css";
+import "./styles/landing.css";
 import { startMonitoring } from "./monitoring";
 
 void startMonitoring();

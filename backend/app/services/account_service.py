@@ -20,7 +20,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models.assistant import AIConversation, AIMessage
+from app.models.assistant import AIConversation, AIMessage, AIUsage
 from app.models.enums import WorkspaceRole
 from app.models.outreach import OutreachContact
 from app.models.progress import Bookmark, ProjectGraph, ProjectMilestone, ResearchSession, WeeklyObjective
@@ -182,6 +182,8 @@ def delete_account(db: Session, user: User) -> None:
     db.execute(update(ResearchSession).where(ResearchSession.user_id == uid).values(user_id=None))
     db.execute(update(Bookmark).where(Bookmark.created_by_id == uid).values(created_by_id=None))
     db.execute(update(ProjectGraph).where(ProjectGraph.created_by_id == uid).values(created_by_id=None))
+    # The spend stays on the month's ledger; only the link to the person goes.
+    db.execute(update(AIUsage).where(AIUsage.user_id == uid).values(user_id=None))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id == uid))
     email = user.email.lower()
     db.execute(

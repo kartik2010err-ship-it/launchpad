@@ -1225,3 +1225,12 @@ export interface PosterDraft {
   sections: Record<string, string>;
   board: PosterBoard | null;
 }
+
+export interface AIUsage {
+  ai_on: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  resets_on: string;
+  paused_for_everyone: boolean;
+}

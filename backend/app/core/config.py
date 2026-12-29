@@ -35,6 +35,18 @@ class Settings(BaseSettings):
     # falls back to the heuristic answer instead of being killed mid-request.
     anthropic_timeout_seconds: float = 45.0
 
+    # Spending guards for real AI (only used when AI_PROVIDER=anthropic and a
+    # key is set). Each student gets this many AI requests per calendar month
+    # (UTC); after that they get the built-in offline guidance until the 1st.
+    ai_student_monthly_limit: int = 40
+    # Real AI pauses for everyone once this month's estimated spend, plus the
+    # most the next request could cost, would pass this many US dollars.
+    ai_monthly_budget_usd: float = 25.0
+    # Price overrides in US dollars per million tokens, for a model not in the
+    # built-in price list (app/services/ai/usage.py).
+    ai_price_input_per_mtok: float | None = None
+    ai_price_output_per_mtok: float | None = None
+
     # Only needed when the frontend is served from a different origin than the
     # API. On Vercel both share one origin under /api and CORS never applies.
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

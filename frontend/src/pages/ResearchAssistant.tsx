@@ -14,6 +14,8 @@
 */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AIAllowance from "../components/AIAllowance";
+import type { AIUsage } from "../api/types";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import AppRail from "../components/AppRail";
 import { api } from "../api/client";
@@ -73,6 +75,14 @@ function AssistantPanel() {
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allowance, setAllowance] = useState<AIUsage | null>(null);
+  const refreshAllowance = useCallback(() => {
+    api
+      .aiUsage()
+      .then(setAllowance)
+      .catch(() => setAllowance(null));
+  }, []);
+  useEffect(() => refreshAllowance(), [refreshAllowance]);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const refreshList = useCallback(async () => {
@@ -139,6 +149,7 @@ function AssistantPanel() {
         await api.sendAssistantMessage(active.id, body);
         setActive(await api.assistantConversation(active.id));
         await refreshList();
+        refreshAllowance();
       } catch (e) {
         setError(e instanceof Error ? e.message : "The assistant could not reply.");
         setActive(await api.assistantConversation(active.id));
@@ -146,7 +157,7 @@ function AssistantPanel() {
         setThinking(false);
       }
     },
-    [active, thinking, refreshList],
+    [active, thinking, refreshList, refreshAllowance],
   );
 
   const toggleShare = useCallback(async () => {
@@ -353,6 +364,7 @@ function AssistantPanel() {
           </div>
         ) : null}
 
+        <AIAllowance usage={allowance} />
         <form
           className="assistant__composer"
           onSubmit={(event) => {

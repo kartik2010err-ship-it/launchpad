@@ -200,6 +200,7 @@ export const api = {
     request<void>(`/projects/${id}/research-sessions/${sessionId}`, { method: "DELETE" }),
   bookmarks: (id: number) => get<T.Bookmark[]>(`/projects/${id}/bookmarks`),
   graphs: (id: number) => get<T.Graph[]>(`/projects/${id}/graphs`),
+  aiUsage: () => get<T.AIUsage>("/ai/usage"),
   addGraph: (id: number, payload: T.GraphCreate) => post<T.Graph>(`/projects/${id}/graphs`, payload),
   updateGraph: (id: number, graphId: number, payload: Partial<T.GraphSettings & { on_poster: boolean }>) =>
     patch<T.Graph>(`/projects/${id}/graphs/${graphId}`, payload),

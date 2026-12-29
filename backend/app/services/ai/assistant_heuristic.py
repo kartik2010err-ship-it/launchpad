@@ -11,7 +11,7 @@ The design is intent routing, not text generation. Each intent owns:
 * follow-up questions that push the work back to the student,
 * guide ids from the Research Library.
 
-Section 14 is enforced here rather than hoped for: a request to *produce* the
+Section 14 is enforced here rather than hoped for: a request to produce the
 student's science ("write my hypothesis") is intercepted before any topic match
 and redirected into a question. The assistant never hands over an answer the
 student is supposed to arrive at.
@@ -21,19 +21,53 @@ from __future__ import annotations
 
 import re
 
+from app.content import guides
 from app.schemas.assistant import AssistantReply
 
 # --------------------------------------------------------------------------- #
 # Section 14 — do the teaching, not the project
 # --------------------------------------------------------------------------- #
 
+# Only a request for the assistant to produce the student's work is refused:
+# "write my hypothesis", "can you write the abstract", "give me a research
+# question", "... for me", "what should my hypothesis be?". A question about
+# how to do something ("how do I write a hypothesis?", "how many plants do I
+# need for a fair experiment?") is teaching, and gets taught.
+_WORK = (
+    r"(hypothes[ie]s|research question|question|abstract|procedure|methodology|method|"
+    r"conclusion|analysis|discussion|introduction|background|results|project|experiment|"
+    r"title|poster|report|paper|essay|summary)"
+)
+_MAKE = r"(write|generate|create|make|draft|come up with|think of|give me|finish|complete|pick|choose)"
+_ASKING_YOU = (
+    r"^\W*(hey|hi|ok|okay|so|um|pls|please)?\W*"
+    r"((can|could|would|will) you\s+(please\s+)?|please\s+|i (need|want) you to\s+|just\s+)?"
+)
 _DO_IT_FOR_ME = re.compile(
-    r"\b(write|generate|create|make|give me|come up with|do)\b[^.?!]{0,40}\b"
-    r"(my|the|a|an)\b[^.?!]{0,30}\b"
-    r"(hypothesis|research question|question|abstract|procedure|methodology|method|"
-    r"conclusion|analysis|project|experiment|title|poster)\b",
+    # An instruction or request aimed at the assistant: "write my...", "can you write the...".
+    _ASKING_YOU + _MAKE + r"\b[^.?!]{0,40}\b(my|the|a|an|me a|me an|some)\b[^.?!]{0,30}\b" + _WORK + r"\b"
+    # "... for me" anywhere, with a piece of work named.
+    r"|\b" + _MAKE + r"\b[^.?!]{0,50}\b" + _WORK + r"\b[^.?!]{0,30}\bfor me\b"
+    r"|\b" + _MAKE + r"\b[^.?!]{0,15}\bfor me\b[^.?!]{0,30}\b" + _WORK + r"\b"
+    # "Can you do my project?" / "do my experiment for me" ("Do I need a control?" is a question).
+    r"|\b(can|could|would|will) you (please )?do (my|the)\b[^.?!]{0,30}\b" + _WORK + r"\b"
+    r"|\bdo (my|the)\b[^.?!]{0,30}\b" + _WORK + r"\b[^.?!]{0,20}\bfor me\b"
+    # "What should my hypothesis be?"
+    r"|\bwhat (should|could|would) (my|the) (hypothes[ie]s|research question|question|conclusion|title) be\b",
     re.IGNORECASE,
 )
+# "Give me an example of a good hypothesis" is teaching, unless it's for their project.
+_EXAMPLE = re.compile(r"\bexamples?\b", re.IGNORECASE)
+_THEIRS = re.compile(r"\bmy\b|\bfor me\b", re.IGNORECASE)
+
+
+def _asks_for_the_work(text: str) -> bool:
+    if not _DO_IT_FOR_ME.search(text):
+        return False
+    if _EXAMPLE.search(text) and not _THEIRS.search(text):
+        return False
+    return True
+
 
 _REDIRECTS: dict[str, tuple[str, list[str], list[str]]] = {
     "hypothesis": (
@@ -85,9 +119,9 @@ _REDIRECTS: dict[str, tuple[str, list[str], list[str]]] = {
 }
 
 _REDIRECT_DEFAULT = (
-    "I'd rather not hand you that outright — the point of this project is that the "
-    "reasoning is yours, and it shows when it isn't.\n\n"
-    "Tell me what you're thinking, even roughly, and I'll push on it until it's strong.",
+    "That part needs to be written by you — it's your project, and judges can tell when "
+    "the words aren't yours. I can help you build it, though.\n\n"
+    "Tell me what you're thinking, even roughly, and I'll help you make it strong.",
     ["What's your current thinking, in whatever state it's in?"],
     [],
 )
@@ -99,273 +133,370 @@ _REDIRECT_DEFAULT = (
 
 
 class _Intent:
-    __slots__ = ("key", "pattern", "teach", "follow_ups", "guide_ids")
+    """One topic: the idea, a rule of thumb, and one question back to the student."""
+
+    __slots__ = ("key", "pattern", "teach", "rule", "question", "guide_ids")
 
     def __init__(
         self,
         key: str,
         pattern: str,
         teach: str,
-        follow_ups: list[str],
+        rule: str,
+        question: str,
         guide_ids: list[str],
     ) -> None:
         self.key = key
         self.pattern = re.compile(pattern, re.IGNORECASE)
         self.teach = teach
-        self.follow_ups = follow_ups
+        self.rule = rule
+        self.question = question
         self.guide_ids = guide_ids
+
+    def body(self, note: str | None = None) -> str:
+        parts = [self.teach, f"**Rule of thumb:** {self.rule}"]
+        if note:
+            parts.append(note)
+        parts.append(f"**Question for you:** {self.question}")
+        return "\n\n".join(parts)
 
 
 INTENTS: list[_Intent] = [
     _Intent(
+        "safety",
+        r"\bsafe(ty)?\b|\bapproval\b|\bapprove|\birb\b|\bsrc\b|\bethic|\bconsent\b|\bhazard|"
+        r"\bbacteria|\bmicro.?organism|\bmicrobe|\bmou?ld\b|\bfung(i|us)\b|\bvirus|"
+        r"\banimals?\b|\bvertebrate|\bhuman (subjects?|participants?)\b|"
+        r"\b(experiments?|studies|study|research|testing|tests?|projects?) (with|on|involving|using) "
+        r"(people|humans|kids|children|students|classmates|animals|pets)\b|\bchemicals?\b",
+        "Some projects need written approval before you start, to protect the people, animals "
+        "and environment involved — and you. Most fairs follow rules based on the ISEF rules, "
+        "checked by a review committee (often called the SRC, or an IRB for projects with people).\n\n"
+        "The categories that usually need approval are: **people** (surveys, tests and "
+        "interviews count), **vertebrate animals**, **microorganisms** (bacteria, mould, fungi — "
+        "including anything you grow from a swab), **human or animal tissue**, and **hazardous "
+        "chemicals, activities or devices**. Your fair's own rulebook and your teacher have the "
+        "final word on what applies to you.",
+        "if your project touches any of those categories, assume you need signed approval "
+        "before you collect a single data point. Data gathered before approval can get a "
+        "project disqualified.",
+        "Which of those categories does your project involve, and who at your school signs approval forms?",
+        ["research-plan"],
+    ),
+    _Intent(
+        "sample_size",
+        r"\bsample size\b|\bhow many (trials|samples|participants|subjects|plants|people|"
+        r"seeds|animals|tests|times|replicates|repetitions|students|measurements)|"
+        r"\benough (data|trials|samples|participants|people)\b|\breplicat|"
+        r"\b(trials|samples|plants|people|participants|subjects|replicates|repetitions|tests)\b"
+        r"[^.?!]{0,15}\benough\b",
+        "There's no single right number. You need enough repeats to see how much your "
+        "measurement varies when nothing is changed, because a difference between groups only "
+        "means something if it's bigger than that natural scatter.",
+        "aim for at least 3 repeats per condition, and 5–10 if you can — for living things like "
+        "plants or seeds, that means at least 5–10 individuals per group, because they vary a "
+        "lot. Surveys need more: around 30 responses per group is a common minimum. Whatever "
+        "number you pick, write down why, and report the spread, not just the average.",
+        "How much do repeated measurements of the same condition differ in your setup?",
+        ["sample-size", "repeated-trials", "error-bars"],
+    ),
+    _Intent(
+        "controlled_variables",
+        r"\bcontroll?ed variables?\b|\bcontrol variables?\b|\bconstants?\b|\bkeep[^.?!]{0,20}"
+        r"\b(the same|constant)\b|\bhold[^.?!]{0,20}\bconstant\b",
+        "Controlled variables are everything other than the thing you're testing that could "
+        "change your result — light, temperature, amount of water, time of day. You hold them "
+        "the same for every group so they can't explain the difference you find.",
+        "list everything that could affect your measurement, then for each one either hold it "
+        "constant, measure it, or randomise it. Record the actual value (\"21 °C, checked "
+        "daily\"), not just \"kept the same\".",
+        "What could affect your measurement besides the thing you're changing?",
+        ["controlled-variables", "confounding-variables"],
+    ),
+    _Intent(
         "control",
-        r"\bcontrol(s|led)?\b|\bbaseline\b|\bcomparison group\b",
-        "A control is the version of your experiment where the thing you're testing "
-        "*isn't* applied. It exists to answer one question: would this have happened "
-        "anyway?\n\n"
-        "Without it, any result you get has an obvious alternative explanation, and a "
-        "judge will find it before you finish your second sentence. With it, you can say "
-        "what your treatment actually caused, because you have something to subtract.",
-        [
-            "In your experiment, what's the version where nothing is changed?",
-            "If your result showed up in the control too, what would that tell you?",
-        ],
+        r"\bcontrols?\b(?!\s+variables?)|\bcontrol group|\bbaseline\b|\bcomparison group\b",
+        "A control is the version of your experiment where the thing you're testing isn't "
+        "applied. It answers one question: would this have happened anyway?\n\n"
+        "Without it, any result has an obvious alternative explanation. With it, you can say "
+        "what your treatment actually caused, because you have something to compare against.",
+        "almost every experiment needs a control. Treat it exactly like your other groups — same "
+        "setup, same number of repeats, measured the same way — except for the one thing you're "
+        "testing.",
+        "In your experiment, what's the version where nothing is changed?",
         ["choosing-a-control-group", "designing-a-controlled-experiment"],
     ),
     _Intent(
         "confound",
         r"\bconfound|\blurking variable|\bthird variable|\bsomething else caus",
-        "A confounding variable is something that changes alongside your independent "
-        "variable and could explain your result on its own.\n\n"
-        "The classic shape: you water plants with different fertilisers, but the "
-        "fertiliser you expect to win happens to sit closest to the window. Now light and "
-        "fertiliser move together, and your data can't separate them. The fix is either to "
-        "hold the confound constant for every group, or to randomise which group gets which "
-        "condition so it can't line up systematically.",
-        [
-            "What else differs between your groups besides the thing you're testing?",
-            "Which of those could you hold constant, and which would you have to randomise?",
-        ],
+        "A confounding variable changes alongside the thing you're testing and could explain "
+        "your result on its own. Classic example: the fertiliser you expect to win happens to "
+        "sit closest to the window, so light and fertiliser move together and your data can't "
+        "separate them.",
+        "for anything that differs between your groups besides your independent variable, "
+        "either hold it constant for every group or randomly assign which group gets which "
+        "condition, so it can't line up with your treatment.",
+        "What else differs between your groups besides the thing you're testing?",
         ["confounding-variables", "controlled-variables", "avoiding-bias"],
     ),
     _Intent(
+        "design",
+        r"\bdesign(ing)? (an|my|a|the|your)? ?experiment|\bexperimental design\b|"
+        r"\bset ?up (an|my|the|a) experiment|\bplan (an|my|the|a) experiment|\bfair test\b|"
+        r"\bfair experiment\b|\bprocedure\b|\bmethod(s|ology)?\b",
+        "A controlled experiment changes one thing on purpose, keeps everything else the same, "
+        "and builds in a comparison. Its skeleton is: an independent variable with a few levels, "
+        "a control condition, several repeats at each level, one fixed procedure, and one main "
+        "measurement taken the same way every time.",
+        "write your procedure as numbered steps with quantities, detailed enough that a "
+        "classmate could repeat it without asking you anything. Mix up the order you run your "
+        "conditions in, instead of doing all of one group first.",
+        "What's the one thing you'll change, and what will you measure?",
+        ["designing-a-controlled-experiment", "pilot-experiments", "repeated-trials"],
+    ),
+    _Intent(
         "testable",
-        r"\btestab|\bfalsifiab|\bis my hypothesis (good|ok|any good|valid)|\bcan i test\b",
-        "A hypothesis is testable when you can state, in advance, a result that would "
-        "prove it wrong.\n\n"
-        "That's the whole test. \"Music affects plant growth\" isn't testable — any outcome "
-        "confirms it, including no change. \"Plants exposed to 60 dB of classical music for "
-        "6 hours daily will grow taller than silent controls over 21 days\" is testable, "
-        "because if they don't, you were wrong, and you'll know.",
-        [
-            "What specific result would mean your hypothesis was wrong?",
-            "Could you state your prediction with a number and a timeframe in it?",
-        ],
+        r"\btestab|\bfalsifiab|\bis my hypothesis (good|ok|okay|any good|valid|right)|\bcan i test\b",
+        "A hypothesis is testable when you can say, before you start, what result would prove "
+        "it wrong. \"Music affects plant growth\" isn't testable — any outcome fits it. "
+        "\"Plants played 60 dB of music for 6 hours a day will grow taller than silent plants "
+        "over 21 days\" is, because if they don't, you'll know.",
+        "if no result could make you say \"I was wrong\", rewrite the hypothesis until one can. "
+        "A number and a timeframe usually do it.",
+        "What specific result would mean your hypothesis was wrong?",
         ["writing-a-hypothesis", "measurable-variables"],
     ),
     _Intent(
+        "hypothesis",
+        r"\bhypothes[ie]s\b|\bprediction\b",
+        "A hypothesis is a prediction plus a reason. The prediction says which way your "
+        "measurement will move when you change your independent variable; the reason says why "
+        "you expect that, based on what you already know about how it works.",
+        "use the shape \"If I [change this], then [this measurement] will [go up/down], "
+        "because [reason].\" If you can't fill in the \"because\", do a bit more background "
+        "reading first — that's where the reason comes from.",
+        "What do you expect to happen in your experiment, and why?",
+        ["writing-a-hypothesis", "independent-dependent-variables"],
+    ),
+    _Intent(
+        "error_bars",
+        r"\berror bars?\b|\bstandard error\b|\buncertainty\b",
+        "Error bars show how much your data vary, so a reader can tell whether the difference "
+        "between groups is bigger than the noise. There are three common kinds: standard "
+        "deviation (spread of individual values), standard error (how precisely you know the "
+        "mean), and confidence intervals.",
+        "say in the caption which kind you used (\"bars show ± 1 SD, n = 6\"). If the bars of "
+        "two groups overlap a lot, be careful about claiming a difference.",
+        "Do you want to show how spread out your values are, or how precisely you know each average?",
+        ["error-bars", "descriptive-statistics", "choosing-a-graph"],
+    ),
+    _Intent(
+        "descriptive",
+        r"\bstandard deviation\b|\bstd\.? ?dev|\b(the|a|calculate|find|my) mean\b|\bmean (of|and|value)\b|"
+        r"\bmedian\b|\baverages?\b|\bspread\b|"
+        r"\brange\b|\bmode\b|\bvariance\b",
+        "The mean is the average; the median is the middle value. The standard deviation is "
+        "roughly the typical distance of a value from the mean — it tells a reader whether your "
+        "values cluster tightly or scatter widely.",
+        "always report a centre and a spread together (\"mean 4.2 cm, SD 0.6 cm\"). Use the "
+        "median instead of the mean when one extreme value is dragging the average.",
+        "Do your values cluster tightly, or is there one far from the rest?",
+        ["descriptive-statistics", "error-bars"],
+    ),
+    _Intent(
         "graph",
-        r"\bgraph\b|\bchart\b|\bplot\b|\bbar (graph|chart)|\bscatter|\bhistogram|\bvisuali[sz]",
-        "Pick the graph from the shape of your data, not from what looks impressive.\n\n"
-        "Comparing a measurement across a handful of distinct groups → bar chart with error "
-        "bars. Two continuous variables where you're looking for a relationship → scatter "
-        "plot, with a fitted line only if a relationship is actually there. Something "
-        "measured repeatedly over time → line graph. The distribution of one variable → "
-        "histogram. Pie charts almost never earn their place in a science fair poster.",
-        [
-            "Is your independent variable a set of categories, or a continuous number?",
-            "Are you showing a comparison, a relationship, or a change over time?",
-        ],
+        r"\bgraphs?\b|\bcharts?\b|\bplot\b|\bscatter|\bhistogram|\bvisuali[sz]",
+        "Pick the graph from the shape of your data, not from what looks impressive. Comparing "
+        "a few groups → bar chart with error bars. Two numeric variables → scatter plot. "
+        "Something measured over time → line graph. One variable's distribution → histogram.",
+        "label both axes with units, say what the error bars show, and skip pie charts — "
+        "they almost never earn their place on a science fair poster.",
+        "Is your independent variable a set of categories, or a continuous number?",
         ["choosing-a-graph", "error-bars"],
     ),
     _Intent(
         "stat_test",
-        r"\bstatistical test\b|\bt-?test\b|\banova\b|\bchi.?squar|\bwhat test\b|\bwhich test\b",
+        r"\bstatistical test\b|\bt-?test\b|\banova\b|\bchi.?squar|\bwhat test\b|\bwhich test\b|"
+        r"\bstatistics? (should|do) i\b",
         "The test follows from three things: how many groups you're comparing, whether your "
-        "outcome is a number or a category, and whether the groups are independent.\n\n"
-        "Two independent groups, numeric outcome → t-test. Three or more → ANOVA. Same "
-        "subjects measured twice → paired t-test. Counts falling into categories → "
-        "chi-square. Two continuous variables → correlation, or regression if you want to "
-        "predict one from the other. Small or badly-skewed samples push you towards the "
-        "non-parametric versions like Mann-Whitney.",
-        [
-            "How many groups are you comparing, and is your outcome a number or a category?",
-            "Are the same subjects measured more than once, or is each one in only one group?",
-        ],
+        "outcome is a number or a category, and whether the same subjects are measured more "
+        "than once.",
+        "two groups with numeric results → t-test; three or more → ANOVA; same subjects "
+        "measured twice → paired t-test; counts in categories → chi-square; two numeric "
+        "variables → correlation. Choose the test before you collect data.",
+        "How many groups are you comparing, and is your outcome a number or a category?",
         ["choosing-a-statistical-test", "statistical-significance"],
     ),
     _Intent(
         "significance",
-        r"\bsignifican|\bp.?value\b|\bp *[<=] *0?\.0",
-        "Statistical significance answers exactly one narrow question: if there were really "
-        "no effect at all, how surprising would data like mine be?\n\n"
-        "That's what a p-value measures. p = 0.03 means data this extreme would turn up 3% "
-        "of the time by chance alone if nothing real were happening. It does **not** mean "
-        "there's a 97% chance you're right, and it says nothing about whether the effect is "
-        "big enough to matter. A tiny, useless difference can be significant with a large "
-        "enough sample; a large, important one can miss significance with a small sample.",
-        [
-            "How large is your effect in real units — not just whether it passed 0.05?",
-            "What would you conclude if your p-value came out at 0.06?",
-        ],
+        r"\bsignifican|\bp.?values?\b|\bp *[<=>] *0?\.\d",
+        "Statistical significance answers one narrow question: if there were really no effect, "
+        "how surprising would data like yours be? p = 0.03 means data this extreme would turn "
+        "up about 3% of the time by chance alone. It does **not** mean there's a 97% chance "
+        "you're right, and it says nothing about whether the effect is big enough to matter.",
+        "p < 0.05 is the usual cut-off, but always report the size of the difference in real "
+        "units alongside the p-value.",
+        "How large is your difference in real units, not just whether it passed 0.05?",
         ["statistical-significance", "p-values", "confidence-intervals"],
     ),
     _Intent(
-        "sample_size",
-        r"\bsample size\b|\bhow many (trials|samples|participants|subjects|plants|replicate)|"
-        r"\benough (data|trials|samples)\b|\breplicate",
-        "There's no universal right number, but there is a floor: enough trials that you can "
-        "see how much your measurement varies when nothing is changed.\n\n"
-        "If your control group's own values scatter across a range wider than the difference "
-        "you're claiming between groups, you don't have a result yet. For a school-level "
-        "experiment, three trials per condition is usually the minimum anyone will take "
-        "seriously and five or more is noticeably stronger. What matters more than the raw "
-        "number is that you report the variation, not just the average.",
-        [
-            "How much do your repeated measurements of the *same* condition differ from each other?",
-            "Is that spread smaller or larger than the difference you're trying to detect?",
-        ],
-        ["sample-size", "repeated-trials", "error-bars"],
-    ),
-    _Intent(
         "novelty",
-        r"\bnovel|\boriginal|\bunique\b|\bdone before\b|\bmore innovative|\bstand out\b",
-        "Novelty at a science fair almost never means nobody has ever studied your topic. It "
-        "means you can say precisely what your version does that the existing work doesn't.\n\n"
-        "The strongest and most achievable form is a specific combination: an established "
-        "method applied to a population, material, or condition it hasn't been applied to, "
-        "where there's a real reason to think the result might differ. That's defensible, and "
-        "it's within reach in a season. Claiming nobody has done it is not defensible, because "
-        "you can't prove a negative about all of published science.",
-        [
-            "What's the closest existing study you've found, and what exactly does yours do differently?",
-            "Why would you expect your version to give a different result than theirs?",
-        ],
+        r"\bnovel|\boriginal|\bunique\b|\bdone before\b|\binnovative|\bstand out\b|\bimpressive\b",
+        "At a science fair, novelty rarely means nobody has studied your topic. It means you "
+        "can say precisely what your version does that existing work doesn't — often an "
+        "established method applied to a new material, population or condition.",
+        "find the closest existing study, then finish this sentence: \"Unlike [that study], "
+        "mine [does this differently].\" Never claim nobody has ever done it.",
+        "What's the closest existing study you've found?",
         ["determining-novelty", "explaining-novelty", "research-gaps"],
     ),
     _Intent(
         "judge",
-        r"\bjudge|\binterview\b|\bwhat will they ask|\bquestions? (i|they).{0,15}(get|ask)",
-        "Judges are mostly probing one thing: do you understand your own project deeply "
-        "enough that you could have made different choices and know why you didn't?\n\n"
-        "The questions that catch people out are rarely about results. They're \"why did you "
-        "choose that control?\", \"what would you do differently with another month?\", "
-        "\"what's the biggest weakness here?\", and \"what surprised you?\". A student who "
-        "names a real limitation before being asked reads as more credible, not less.",
-        [
-            "What's the weakest part of your project — and what would you say if a judge named it first?",
-            "Why did you choose your specific method over the obvious alternative?",
-        ],
+        r"\bjudg(e|es|ing)\b|\binterview\b|\bwhat will they ask|\bquestions? (i|they|will).{0,15}(get|ask)",
+        "Judges are mostly checking whether you understand your own project well enough to "
+        "explain why you made each choice. The hard questions are rarely about results: "
+        "\"why that control?\", \"what would you do with another month?\", \"what's the "
+        "biggest weakness?\", \"what surprised you?\".",
+        "practise explaining every choice in one or two sentences, and name your biggest "
+        "limitation before a judge does — it makes you more credible, not less.",
+        "What's the weakest part of your project, and what would you say if a judge pointed it out?",
         ["judge-interview", "explaining-limitations"],
     ),
     _Intent(
+        "poster",
+        r"\bposters?\b|\btri.?fold\b|\bdisplay board\b|\bproject board\b|\bboard\b",
+        "A poster's job is to make a judge want to talk to you. The usual order: title and "
+        "question at the top, then a short method (a diagram or numbered steps), your best two "
+        "or three graphs as the results, and a one-sentence conclusion that answers the question.",
+        "make it readable from about two metres away — titles around 72 pt or larger, "
+        "headings about 36–48 pt, body text no smaller than 24 pt. Keep text to caption length "
+        "and let the figures carry the story.",
+        "What's the single graph that best shows your result?",
+        ["poster", "choosing-a-graph"],
+    ),
+    _Intent(
+        "abstract",
+        r"\babstract\b",
+        "An abstract is a short summary of the whole project, usually around 250 words: why "
+        "the question matters, what you did, what you found (with numbers), and what it means.",
+        "spend one or two sentences on each of those four parts, and always include your actual "
+        "results — \"results will be discussed\" is the most common mistake. Check your fair's "
+        "word limit.",
+        "In one sentence, what was your most important result?",
+        ["abstract"],
+    ),
+    _Intent(
+        "research_question",
+        r"\bresearch questions?\b|\bgood question\b|\bnarrow (down )?my (topic|question|idea)",
+        "A strong research question names what you'll change, what you'll measure, and in what. "
+        "\"Does water quality matter?\" is a topic; \"Does filter mesh size change how many "
+        "microfibres are caught from laundry water?\" is a question you can test.",
+        "keep narrowing until you can name the measurement and its unit. If you can't picture "
+        "the data table, the question is still too broad.",
+        "What would your data table's column headings be?",
+        ["idea-to-research-question", "measurable-variables"],
+    ),
+    _Intent(
+        "topic",
+        r"\btopics?\b|\bproject ideas?\b|\bideas? for (a|my) project\b|\bwhat should i (research|study)\b",
+        "Pick a topic by what you can actually measure and get access to, not by what sounds "
+        "impressive. Interest keeps you going; constraints decide whether you finish.",
+        "before committing, write down what you'd measure, what equipment you'd need, how many "
+        "hours a week you have, and whether it needs approval. If any of those is a big "
+        "question mark, narrow the idea.",
+        "What are you curious about, and what could you measure at home or school?",
+        ["choosing-a-topic", "idea-to-research-question"],
+    ),
+    _Intent(
         "variables",
-        r"\bvariable|\bindependent\b|\bdependent\b|\bwhat (am i|i'm) (chang|measur)",
-        "Three roles, and every experiment needs all three named.\n\n"
-        "The **independent** variable is the one thing you deliberately change. The "
-        "**dependent** variable is what you measure to see if that mattered — and it has to "
-        "come out as a number, with a unit. **Controlled** variables are everything else you "
-        "hold fixed so they can't explain your result. If you can't say what unit your "
-        "dependent variable is recorded in, that's the thing to fix before anything else.",
-        [
-            "What's the one thing you change, and what exactly do you record as a number?",
-            "What unit is that measurement in?",
-        ],
+        r"\bvariables?\b|\bindependent\b|\bdependent\b|\bmeasurable\b|\bwhat (am i|i'm) (chang|measur)",
+        "Every experiment has three kinds of variable. The **independent** variable is the one "
+        "thing you change on purpose. The **dependent** variable is what you measure to see if "
+        "it mattered. **Controlled** variables are everything else you keep the same.",
+        "your dependent variable should come out as a number with a unit (cm, seconds, % "
+        "germinated). If you can't name the unit, make the measurement more specific first.",
+        "What's the one thing you change, and what do you record as a number?",
         ["independent-dependent-variables", "measurable-variables", "controlled-variables"],
+    ),
+    _Intent(
+        "sources",
+        r"\bsources?\b|\bgoogle scholar\b|\bpubmed\b|\bcredible\b|\breliable\b|\bbackground research\b|"
+        r"\bwhere (can|do|should) i (find|look|search)|\bliterature\b|\bwikipedia\b",
+        "Look for primary research — the actual study, not a news article about it. Google "
+        "Scholar, PubMed and your school or public library's databases are good places to "
+        "start, and review articles are great because their reference lists point you to the "
+        "key papers.",
+        "judge a source by whether you can see its methods — who did what, with how many "
+        "samples — not by how confident it sounds. Use Wikipedia to get oriented, then cite "
+        "what it cites.",
+        "What's the most specific search phrase you could use for your topic?",
+        ["finding-credible-sources", "reading-a-scientific-paper", "literature-review"],
     ),
     _Intent(
         "paper",
         r"\b(read|understand|reading).{0,20}(paper|study|article|journal)|"
         r"\bpaper i (found|read)\b|\bhelp me understand this (paper|study)",
-        "Don't read a paper front to back on the first pass — almost nobody does.\n\n"
-        "Read the abstract, then jump to the figures and their captions. The figures are the "
-        "actual findings; the discussion is the authors' interpretation of them, which is a "
-        "different thing. Then read the methods only for the part you need. On a first pass "
-        "your goal is three sentences: what question they asked, what they did, what they "
-        "found. If you can't write those three, you haven't got it yet — and that's normal.",
-        [
-            "What question were the authors trying to answer?",
-            "Which figure carries their main result, and what does it actually show?",
-        ],
+        "Don't read a paper front to back on the first pass — almost nobody does. Read the "
+        "abstract, then the figures and their captions (those are the actual findings), then "
+        "only the parts of the methods you need.",
+        "after a first pass, try to write three sentences: what they asked, what they did, "
+        "what they found. If you can't yet, that's normal — read the figures again.",
+        "What question were the authors trying to answer?",
         ["reading-a-scientific-paper", "finding-credible-sources", "literature-review"],
     ),
     _Intent(
         "correlation",
-        r"\bcorrelation|\bcausation|\bcaus(e|es|ed) (it|the)|\bdoes .{0,20} cause\b",
-        "A correlation says two things move together. Causation says one makes the other "
-        "happen. Observational data gets you the first and almost never the second.\n\n"
-        "Three things can produce a correlation without causation: coincidence, reverse "
-        "causation (your outcome is actually driving your predictor), or a third variable "
-        "driving both. The only clean way to earn a causal claim is to manipulate the "
-        "independent variable yourself and randomise who gets what — which, if your project "
-        "is an experiment rather than a survey, you can actually do.",
-        [
-            "Did you manipulate your independent variable, or observe it as it already was?",
-            "What third factor could be driving both of the things you measured?",
-        ],
+        r"\bcorrelat|\bcausation|\bcaus(e|es|ed) (it|the)|\bdoes .{0,20} cause\b",
+        "A correlation says two things move together; causation says one makes the other "
+        "happen. A correlation can come from coincidence, from the effect running the other "
+        "way, or from a third factor driving both.",
+        "you can only claim causation if you changed the variable yourself and randomly "
+        "assigned who got what. Otherwise, say \"is associated with\".",
+        "Did you change your independent variable yourself, or observe it as it already was?",
         ["correlation-vs-causation", "confounding-variables"],
     ),
     _Intent(
         "outliers",
-        r"\boutlier|\bweird (data|point|result)|\banomal|\bthrow (out|away) .{0,15}data|"
+        r"\boutliers?\b|\bweird (data|point|result)|\banomal|\bthrow (out|away) .{0,15}data|"
         r"\bdata (point )?(looks|seems) wrong",
-        "Never delete a data point because it's inconvenient. That's the line between "
-        "analysis and misconduct, and it's not a fine one.\n\n"
-        "You may exclude a point when you can name a documented reason it isn't valid data — "
-        "the equipment misread, the sample was contaminated, you recorded it wrong and the "
-        "notebook says so. Decide the rule before you look at the results, write down every "
-        "exclusion with its reason, and report your analysis both with and without it. An "
-        "outlier you can explain is often the most interesting thing in the dataset.",
-        [
-            "Is there a documented reason that point is invalid, or does it just look wrong?",
-            "How does your conclusion change if you keep it in?",
-        ],
+        "Never remove a data point just because it's inconvenient. You may exclude one only "
+        "when you can name a documented reason it isn't valid — the equipment misread, the "
+        "sample was contaminated, your notebook shows a recording error.",
+        "decide your rule for excluding data before you look at the results, write down every "
+        "exclusion with its reason, and report your results both with and without it.",
+        "Is there a documented reason that point is invalid, or does it just look wrong?",
         ["outliers", "data-cleaning", "cherry-picking"],
     ),
     _Intent(
         "limitations",
-        r"\blimitation|\bweakness|\bwhat.{0,15}wrong with my|\bcritique|\bcriticis|\bcriticiz|"
-        r"\bfind (the )?(flaws|weaknesses|problems)",
-        "Naming your own limitations makes you more credible, not less. Judges already know "
-        "a high-school project has constraints; what they're testing is whether you do.\n\n"
-        "A good limitation is specific and paired with its consequence: not \"my sample was "
-        "small\" but \"with 5 plants per group I could only detect a difference of about 20%, "
-        "so a smaller real effect would have been invisible to me\". That sentence shows you "
-        "understand what your design could and couldn't have found.",
-        [
-            "What's the one result you're least confident in, and why?",
-            "What would you need — time, equipment, samples — to close that gap?",
-        ],
+        r"\blimitations?\b|\bweakness|\bcritique|\bcriticis|\bcriticiz|\bsources? of error\b|\berrors?\b",
+        "Every project has limitations, and judges know it. Naming yours shows you understand "
+        "what your design could and couldn't find, which makes you more credible.",
+        "make each limitation specific and give its consequence — not \"my sample was small\" "
+        "but \"with 5 plants per group, a difference smaller than about 20% would have been "
+        "invisible to me.\"",
+        "Which result are you least confident in, and why?",
         ["explaining-limitations", "sample-size"],
     ),
     _Intent(
         "citations",
-        r"\bcitation|\bcite\b|\bbibliograph|\breference list|\bworks cited|\bplagiar",
+        r"\bcitations?\b|\bcite\b|\bbibliograph|\breference list|\bworks cited|\bplagiar|\bapa\b|\bmla\b",
         "Cite anything that isn't your own data or common knowledge — including ideas you "
-        "paraphrased, not just sentences you quoted.\n\n"
-        "Pick one style and hold it consistently across the whole document; APA is the usual "
-        "default for science fair work. Record the citation at the moment you read the source, "
-        "not at the end — reconstructing where a fact came from three months later is how "
-        "students accidentally end up unable to cite their own background section.",
-        [
-            "Are you recording sources as you read them, or planning to reconstruct them later?",
-            "Which claims in your background do you not currently have a source for?",
-        ],
+        "put in your own words, not just direct quotes.",
+        "pick one style (APA is the usual choice for science fairs) and use it everywhere. "
+        "Save each citation the moment you read the source, not at the end.",
+        "Are you saving sources as you read them, or planning to find them again later?",
         ["citations", "finding-credible-sources"],
     ),
     _Intent(
         "notebook",
         r"\bnotebook|\blog ?book|\bjournal entries|\brecord keeping|\blab notebook",
-        "The notebook is contemporaneous evidence that you did the work — which is exactly "
-        "why it has to be written as you go and never reconstructed afterwards.\n\n"
-        "Date every entry. Record what you actually did, including the parts that went wrong, "
-        "what you changed and why, raw numbers before any analysis, and what you plan next. "
-        "Failed attempts belong in there. A notebook with no problems in it reads as fiction, "
-        "and judges have seen enough of them to know.",
-        [
-            "When did you last write an entry — and was it on the day you did the work?",
-            "Are your raw measurements in there, or only the processed results?",
-        ],
+        "Your notebook is evidence that you did the work, so it has to be written as you go. "
+        "Date every entry and record what you did, what went wrong, what you changed and why, "
+        "and your raw numbers.",
+        "write an entry on every day you work on the project, and include failed attempts — "
+        "a notebook with no problems in it looks made up.",
+        "When did you last write an entry, and was it on the day you did the work?",
         ["research-notebook", "data-collection"],
     ),
 ]
@@ -376,7 +507,7 @@ INTENTS: list[_Intent] = [
 # --------------------------------------------------------------------------- #
 
 _NEXT_STEP = re.compile(
-    r"\bwhat (should|do) i (do|work on)\b|\bnext step\b|\bwhat.?s next\b|\bwhere (do|should) i start",
+    r"\bwhat (should|do) i (do|work on)\b(?!\s+(with|about|if|when|for|to|in)\b)|\bnext step\b|\bwhat.?s next\b|\bwhere (do|should) i start",
     re.IGNORECASE,
 )
 _EXPLAIN_BACK = re.compile(
@@ -604,7 +735,7 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         )
 
     # 1. Section 14 gate, before anything else.
-    if _DO_IT_FOR_ME.search(text):
+    if _asks_for_the_work(text):
         lowered = text.lower()
         for needle, (body, follow_ups, guides) in _REDIRECTS.items():
             if needle in lowered:
@@ -630,14 +761,9 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         if hits > best_hits:
             best, best_hits = intent, hits
     if best is not None:
-        body = best.teach
-        if context:
-            note = _contextual_note(best.key, context)
-            if note:
-                body = f"{body}\n\n{note}"
-        return AssistantReply(
-            reply=body, follow_ups=best.follow_ups, guide_ids=best.guide_ids
-        )
+        note = _contextual_note(best.key, context) if context else None
+        # The question is part of the answer, so there are no one-tap follow-ups.
+        return AssistantReply(reply=best.body(note), follow_ups=[], guide_ids=best.guide_ids)
 
     # 4. Nothing matched. Say so honestly rather than improvising.
     return _fallback(text, context)
@@ -673,19 +799,66 @@ def _contextual_note(intent_key: str, context: dict) -> str | None:
     return None
 
 
+_STOPWORDS = frozenset(
+    "about after again also because been being could does doing done each from have having "
+    "help into just know like make many more most much need only other over same should "
+    "some such than that their them then there these they this those very want what when "
+    "where which while will with would your yours project experiment science fair".split()
+)
+
+
+def _closest_guides(text: str) -> list[str]:
+    """Research Library guides whose title, tags or summary share words with the question."""
+
+    words = {w for w in re.findall(r"[a-z]+", text.lower()) if len(w) >= 4 and w not in _STOPWORDS}
+    if not words:
+        return []
+    scored: list[tuple[int, str]] = []
+    for guide in guides.ALL_GUIDES:
+        title = set(re.findall(r"[a-z]+", guide.title.lower()))
+        tags = {part for tag in guide.tags for part in tag.lower().split("_")}
+        summary = set(re.findall(r"[a-z]+", guide.summary.lower()))
+        score = 0
+        for word in words:
+            stem = word[:5]
+            if any(t.startswith(stem) for t in title):
+                score += 3
+            if any(t.startswith(stem) for t in tags):
+                score += 2
+            if any(t.startswith(stem) for t in summary):
+                score += 1
+        if score >= 3:
+            scored.append((score, guide.id))
+    scored.sort(key=lambda pair: -pair[0])
+    return [gid for _score, gid in scored[:2]]
+
+
 def _fallback(text: str, context: dict | None) -> AssistantReply:
-    stage = (context or {}).get("stage", "")
-    _lead, stage_guides = _STAGE_ADVICE.get(stage, ("", []))
+    closest = _closest_guides(text)
+    if closest:
+        pointer = (
+            "The closest match in the Research Library is linked below — it may cover what "
+            "you're after."
+        )
+        guide_ids = closest
+    else:
+        stage = (context or {}).get("stage", "")
+        _lead, stage_guides = _STAGE_ADVICE.get(stage, ("", []))
+        guide_ids = stage_guides[:2]
+        pointer = (
+            "I couldn't find a Research Library guide that matches it either"
+            + (", so I've linked the guides for the stage your project is at." if guide_ids else ".")
+        )
     return AssistantReply(
         reply=(
-            "I don't have a prepared answer for that one — this app is running its offline "
-            "coach, which recognises a fixed set of research topics rather than answering "
-            "open-ended questions.\n\n"
-            "Try asking about controls, variables, sample size, statistical tests, "
-            "significance, graphs, outliers, novelty, limitations, citations, reading a "
-            "paper, or what to work on next. Or ask \"what should I do next?\" and I'll "
-            "answer from your project's actual state."
+            "I don't have a good answer for that one. The built-in guidance covers a fixed set "
+            "of research topics, and this question isn't one of them — that's a gap in the "
+            "guidance, not a problem with your question.\n\n"
+            f"{pointer}\n\n"
+            "I can explain sample size, controls, variables, hypotheses, statistics, graphs, "
+            "outliers, sources, citations, safety approval, posters, abstracts and judging. "
+            "With a project open, I can also tell you what to work on next."
         ),
-        follow_ups=["What should I do next?", "What are the weaknesses in my project?"],
-        guide_ids=stage_guides[:2],
+        follow_ups=[],
+        guide_ids=guide_ids,
     )

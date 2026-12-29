@@ -2211,8 +2211,9 @@ textarea:focus {
   margin-top: 0.7rem;
 }
 
-.assistant__thinking {
-  opacity: 0.75;
+/* Readable while it shows: no extra dimming on top of muted text. */
+.assistant__thinking .faint {
+  color: var(--ink-soft);
 }
 
 .assistant__starters {

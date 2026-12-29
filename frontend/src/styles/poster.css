@@ -56,6 +56,14 @@
   padding: 0.3rem 0.85rem;
   font-size: 0.88rem;
 }
+
+/* Follow-up questions are whole sentences: let them wrap instead of running off a phone. */
+.assistant__followups .btn {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  border-radius: 16px;
+}
 .btn--lg {
   min-height: 52px;
   padding: 0.75rem 1.6rem;

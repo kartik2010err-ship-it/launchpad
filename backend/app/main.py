@@ -26,6 +26,7 @@ from app.api.routes import (
     library,
     outreach,
     planning,
+    research_tools,
     progress,
     projects,
     teams,
@@ -72,6 +73,7 @@ app = FastAPI(
 app.include_router(auth.router)
 app.include_router(projects.router)
 app.include_router(planning.router)
+app.include_router(research_tools.router)
 app.include_router(progress.router)
 app.include_router(workspace.router)
 app.include_router(workspaces.router)

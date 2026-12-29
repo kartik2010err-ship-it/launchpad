@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
 import { Callout, Card, ErrorNote, Loading, formatDate } from "../components/ui";
+import ResearchTimer from "../components/ResearchTimer";
+import Bookmarks from "../components/Bookmarks";
+import { isoDay } from "../lib/dates";
 
 const FIELDS: [string, string, string][] = [
   ["what_was_done", "What you did today", "The actual actions, in the order you did them."],
@@ -21,13 +24,23 @@ export default function Notebook() {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"entries" | "bookmarks">("entries");
+  const [canEdit, setCanEdit] = useState(false);
+
+  useEffect(() => {
+    api
+      .progress(project.id)
+      .then((p) => setCanEdit(p.can_edit))
+      .catch(() => setCanEdit(false));
+  }, [project.id]);
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
       await api.addNotebookEntry(project.id, {
-        entry_date: new Date().toISOString().slice(0, 10),
+        // The student's own calendar day, not UTC's (which is tomorrow in the evening in Arizona).
+        entry_date: isoDay(new Date()),
         ...draft,
       });
       setDraft({});
@@ -49,6 +62,31 @@ export default function Notebook() {
         </p>
       </header>
 
+      <ResearchTimer projectId={project.id} canEdit={canEdit} />
+
+      <div className="view-switch" role="group" aria-label="Show">
+        <button
+          type="button"
+          className={`btn btn--small ${tab === "entries" ? "" : "btn--quiet"}`}
+          aria-pressed={tab === "entries"}
+          onClick={() => setTab("entries")}
+        >
+          Entries
+        </button>
+        <button
+          type="button"
+          className={`btn btn--small ${tab === "bookmarks" ? "" : "btn--quiet"}`}
+          aria-pressed={tab === "bookmarks"}
+          onClick={() => setTab("bookmarks")}
+        >
+          Bookmarks
+        </button>
+      </div>
+
+      {tab === "bookmarks" && <Bookmarks projectId={project.id} canEdit={canEdit} />}
+
+      {tab === "entries" && (
+      <>
       <Card title="New entry">
         {FIELDS.map(([key, label, hint]) => (
           <label key={key} className="field">
@@ -126,6 +164,8 @@ export default function Notebook() {
           </table>
         </Card>
       ))}
+      </>
+      )}
     </div>
   );
 }

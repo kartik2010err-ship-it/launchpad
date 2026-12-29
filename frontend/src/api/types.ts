@@ -1166,3 +1166,27 @@ export interface WeeklyObjective {
   done_at: string | null;
   created_at: string;
 }
+
+export interface ResearchSession {
+  id: number;
+  user_id: number | null;
+  started_at: string;
+  ended_at: string;
+  minutes: number;
+  note: string | null;
+}
+
+export interface ResearchSessions {
+  sessions: ResearchSession[];
+  minutes_this_week: number;
+  minutes_total: number;
+}
+
+export interface Bookmark {
+  id: number;
+  url: string;
+  title: string;
+  note: string | null;
+  tags: string[];
+  created_at: string;
+}

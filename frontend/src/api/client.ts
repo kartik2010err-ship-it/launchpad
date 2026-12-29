@@ -193,6 +193,18 @@ export const api = {
   undoMilestone: (id: number, key: string) =>
     request<T.ProjectProgress>(`/projects/${id}/milestones/${key}`, { method: "DELETE" }),
   thisWeek: (id: number) => get<T.WeeklyPlan>(`/projects/${id}/this-week`),
+  researchSessions: (id: number) => get<T.ResearchSessions>(`/projects/${id}/research-sessions`),
+  addResearchSession: (id: number, payload: { started_at: string; ended_at: string; note?: string }) =>
+    post<T.ResearchSession>(`/projects/${id}/research-sessions`, payload),
+  deleteResearchSession: (id: number, sessionId: number) =>
+    request<void>(`/projects/${id}/research-sessions/${sessionId}`, { method: "DELETE" }),
+  bookmarks: (id: number) => get<T.Bookmark[]>(`/projects/${id}/bookmarks`),
+  addBookmark: (id: number, payload: { url: string; title: string; note?: string; tags: string[] }) =>
+    post<T.Bookmark>(`/projects/${id}/bookmarks`, payload),
+  updateBookmark: (id: number, bookmarkId: number, payload: Partial<{ url: string; title: string; note: string; tags: string[] }>) =>
+    patch<T.Bookmark>(`/projects/${id}/bookmarks/${bookmarkId}`, payload),
+  deleteBookmark: (id: number, bookmarkId: number) =>
+    request<void>(`/projects/${id}/bookmarks/${bookmarkId}`, { method: "DELETE" }),
   objectives: (id: number, week: string) =>
     get<T.WeeklyObjective[]>(`/projects/${id}/objectives?week=${encodeURIComponent(week)}`),
   objectivesBetween: (id: number, start: string, end: string) =>

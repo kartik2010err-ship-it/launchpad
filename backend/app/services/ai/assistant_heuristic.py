@@ -758,7 +758,7 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         if found is not None:
             return found
 
-    # 3. Topic router — best match wins, ties broken by declaration order.
+    # 4. Topic router — best match wins, ties broken by declaration order.
     best: _Intent | None = None
     best_hits = 0
     for intent in INTENTS:
@@ -770,7 +770,7 @@ def _reply(message: str, context: dict | None, history: list | None = None) -> A
         # The question is part of the answer, so there are no one-tap follow-ups.
         return AssistantReply(reply=best.body(note), follow_ups=[], guide_ids=best.guide_ids)
 
-    # 4. Nothing matched. Say so honestly rather than improvising.
+    # 5. Nothing matched. Say so honestly rather than improvising.
     return _fallback(text, context)
 
 

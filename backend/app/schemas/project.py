@@ -383,3 +383,34 @@ class WeeklyObjectiveOut(BaseModel):
     text: str
     done_at: datetime | None
     created_at: datetime
+
+
+# --------------------------------------------------------------------------- #
+# Moving a project into a club workspace
+# --------------------------------------------------------------------------- #
+
+
+class MoveViewer(BaseModel):
+    name: str
+    role: str
+
+
+class MoveTarget(BaseModel):
+    workspace_id: int
+    name: str
+    organization_name: str | None
+    # Everyone in that workspace, other than the student, who could open the
+    # project once it is moved there.
+    viewers: list[MoveViewer]
+    # Members who could not open it (it moves as private).
+    others: int
+
+
+class MoveOptions(BaseModel):
+    can_move: bool
+    reason: str | None = None
+    targets: list[MoveTarget] = Field(default_factory=list)
+
+
+class MoveRequest(BaseModel):
+    workspace_id: int

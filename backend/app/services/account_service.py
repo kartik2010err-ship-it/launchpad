@@ -24,7 +24,7 @@ from app.models.assistant import AIConversation, AIMessage, AIUsage
 from app.models.enums import WorkspaceRole
 from app.models.outreach import OutreachContact
 from app.models.progress import Bookmark, ProjectGraph, ProjectMilestone, ResearchSession, WeeklyObjective
-from app.models.project import InterviewTurn, Project, QuestionRevision, User, utcnow
+from app.models.project import InterviewAnswerVersion, InterviewTurn, Project, QuestionRevision, User, utcnow
 from app.models.security import PasswordResetToken, RateLimitHit
 from app.models.team import Team, TeamContribution, TeamMembership
 from app.models.workspace import (
@@ -47,6 +47,7 @@ from app.services import workspace_service
 # Every table that hangs off a project, and is deleted with it.
 PROJECT_CHILDREN = (
     Evaluation,
+    InterviewAnswerVersion,  # before InterviewTurn: it points at the turn
     InterviewTurn,
     MentorComment,
     MockJudgeSession,

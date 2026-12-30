@@ -1,20 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import { CATEGORIES } from "../components/categories";
 import { Callout, Card } from "../components/ui";
 import { useWorkspace } from "../state/workspace";
-
-const CATEGORIES = [
-  ["computer_science", "Computer science"],
-  ["biomedical_science", "Biomedical science"],
-  ["environmental_science", "Environmental science"],
-  ["physics", "Physics"],
-  ["chemistry", "Chemistry"],
-  ["engineering", "Engineering"],
-  ["behavioral_social_science", "Behavioural / social science"],
-  ["mathematics", "Mathematics"],
-  ["other", "Other"],
-];
 
 export default function NewProject() {
   const navigate = useNavigate();

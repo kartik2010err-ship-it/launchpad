@@ -5,6 +5,7 @@ import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
 import { BasisChip, Callout, Card, ErrorNote, Findings, Gauge, Loading, Pill, formatDate } from "../components/ui";
 import CoachRecommendations from "../components/CoachRecommendations";
+import OutOfDate from "../components/OutOfDate";
 
 function scoreCaption(score: number, completeness: number): string {
   if (completeness < 60) {
@@ -21,6 +22,7 @@ export default function Analysis() {
   const [busy, setBusy] = useState(false);
   const evaluation = useAsync(() => api.latestEvaluation(project.id).catch(() => null), [project.id]);
   const history = useAsync(() => api.scoreHistory(project.id), [project.id]);
+  const answers = useAsync(() => api.answers(project.id).catch(() => null), [project.id]);
 
   async function reevaluate() {
     setBusy(true);
@@ -28,6 +30,7 @@ export default function Analysis() {
       await api.evaluate(project.id);
       evaluation.reload();
       history.reload();
+      answers.reload();
     } finally {
       setBusy(false);
     }
@@ -71,6 +74,20 @@ export default function Analysis() {
           </button>
         </div>
       </header>
+
+      {answers.data && (
+        <OutOfDate
+          projectId={project.id}
+          items={answers.data.outdated}
+          canEdit={answers.data.can_edit}
+          only="evaluation"
+          onUpdated={() => {
+            evaluation.reload();
+            history.reload();
+            answers.reload();
+          }}
+        />
+      )}
 
       <Card>
         <div className="readout">

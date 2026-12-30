@@ -3,6 +3,7 @@ import { api } from "../api/client";
 import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
 import { Callout, Card, ErrorNote, Loading, formatDate } from "../components/ui";
+import OutOfDate from "../components/OutOfDate";
 
 const ORDER: [string, string][] = [
   ["research_question", "Research question"],
@@ -46,12 +47,14 @@ export default function Plan() {
   const { project } = useProject();
   const [busy, setBusy] = useState(false);
   const { data, error, loading, reload } = useAsync(() => api.getPlan(project.id).catch(() => null), [project.id]);
+  const answers = useAsync(() => api.answers(project.id).catch(() => null), [project.id]);
 
   async function generate() {
     setBusy(true);
     try {
       await api.createPlan(project.id);
       reload();
+      answers.reload();
     } finally {
       setBusy(false);
     }
@@ -85,6 +88,19 @@ export default function Plan() {
             marked as gaps rather than filled in with plausible-sounding invention.
           </p>
         </Card>
+      )}
+
+      {data && answers.data && (
+        <OutOfDate
+          projectId={project.id}
+          items={answers.data.outdated}
+          canEdit={answers.data.can_edit}
+          only="research_plan"
+          onUpdated={() => {
+            reload();
+            answers.reload();
+          }}
+        />
       )}
 
       {data && (

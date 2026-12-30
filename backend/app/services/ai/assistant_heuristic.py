@@ -680,11 +680,12 @@ def _weakness_reply(context: dict | None) -> AssistantReply | None:
     for gap in gaps[:3]:
         n += 1
         lines.append(f"{n}. On the record, {gap}.")
+    stale = " (from before you changed your answers)" if evaluation.get("out_of_date") else ""
     for item in (evaluation.get("weak_criteria") or [])[:2]:
         n += 1
         lines.append(
             f"{n}. {str(item.get('criterion', '')).replace('_', ' ').capitalize()} scored "
-            f"{item.get('score')}/100 in the last evaluation."
+            f"{item.get('score')}/100 in the last evaluation{stale}."
         )
     lines.append("")
     lines.append(

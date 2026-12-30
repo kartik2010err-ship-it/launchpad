@@ -17,7 +17,7 @@ Two deliberate constraints:
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -82,6 +82,17 @@ def _next_deadline(db: Session, project_id: int, today: date | None = None) -> T
     return rows[0] if rows else None
 
 
+def _evaluation_out_of_date(project: Project, evaluation) -> bool:
+    changed, made = project.inputs_changed_at, evaluation.created_at
+    if changed is None or made is None:
+        return False
+    if changed.tzinfo is None:
+        changed = changed.replace(tzinfo=timezone.utc)
+    if made.tzinfo is None:
+        made = made.replace(tzinfo=timezone.utc)
+    return changed > made
+
+
 def build(db: Session, project: Project) -> dict:
     """The full context payload. Safe to hand straight to a provider."""
 
@@ -118,6 +129,9 @@ def build(db: Session, project: Project) -> dict:
             ],
             "rubric_total": (evaluation.rubric or {}).get("total"),
             "mentor_summary": _clip(evaluation.mentor_summary, 500),
+            # True when answers, the question, grade or category changed after
+            # this evaluation ran: its scores describe the project as it was.
+            "out_of_date": _evaluation_out_of_date(project, evaluation),
         }
 
     upcoming = _next_deadline(db, project.id)

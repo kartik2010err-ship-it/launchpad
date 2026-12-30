@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.models.enums import (
     Category,
@@ -40,10 +40,11 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    title: str | None = None
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=240)] | None = None
     topic: str | None = None
     stage: Stage | None = None
     category: Category | None = None
+    grade_level: int | None = Field(default=None, ge=5, le=12)
     background_knowledge: str | None = None
     competition_key: str | None = None
     competition_name: str | None = None
@@ -414,3 +415,61 @@ class MoveOptions(BaseModel):
 
 class MoveRequest(BaseModel):
     workspace_id: int
+
+
+# --------------------------------------------------------------------------- #
+# Editing interview answers
+# --------------------------------------------------------------------------- #
+
+
+class AnswerVersionOut(BaseModel):
+    id: int
+    answer_text: str
+    written_at: datetime | None
+    replaced_at: datetime
+
+
+class AnswerOut(BaseModel):
+    turn_id: int
+    question_key: str
+    question_text: str
+    dimension: str
+    answer_text: str
+    answered_at: datetime | None
+    followup_note: str | None
+    accepted: bool | None
+    versions: list[AnswerVersionOut]
+
+
+class AnswerRound(BaseModel):
+    number: int
+    answers: list[AnswerOut]
+
+
+class OutdatedItem(BaseModel):
+    key: str
+    label: str
+    page: str
+    made_at: datetime
+    out_of_date: bool
+    changes: list[str]
+
+
+class AnswerHistory(BaseModel):
+    can_edit: bool
+    rounds: list[AnswerRound]
+    outdated: list[OutdatedItem]
+
+
+class AnswerEdit(BaseModel):
+    answer: str = Field(max_length=10000)
+
+
+class AnswerRestore(BaseModel):
+    version_id: int
+
+
+class AnswerSaved(BaseModel):
+    changed: bool
+    critique: dict | None
+    history: AnswerHistory

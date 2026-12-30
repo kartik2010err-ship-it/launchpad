@@ -1,10 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import { useAsync } from "../api/useAsync";
 import { useProject } from "./ProjectLayout";
-import type { AnswerCritique, InterviewQuestion } from "../api/types";
+import type { AnswerCritique, AnswerHistory, InterviewQuestion } from "../api/types";
 import { Callout, Card, Gauge, Pill, humanise } from "../components/ui";
+import OutOfDate from "../components/OutOfDate";
+import ProjectDetailsCard from "../components/ProjectDetailsCard";
 import QuestionHero from "../components/QuestionHero";
+import YourAnswers from "../components/YourAnswers";
+
+function jumpToAnswers() {
+  const target = document.getElementById("your-answers");
+  if (!target) return;
+  target.scrollIntoView({ behavior: "smooth", block: "start" });
+  target.focus({ preventScroll: true });
+}
 
 /**
  * The interview is the heart of the app, so it behaves like a conversation and
@@ -35,6 +46,19 @@ export default function Interview() {
   const [error, setError] = useState<string | null>(null);
 
   const answered = project.interview_turns.filter((turn) => turn.answer_text);
+  const loaded = useAsync(() => api.answers(project.id), [project.id]);
+  const [fresh, setFresh] = useState<AnswerHistory | null>(null);
+  const history = fresh ?? loaded.data;
+  const canEdit = history?.can_edit ?? false;
+
+  function changed(next: AnswerHistory) {
+    setFresh(next);
+    reload();
+  }
+
+  async function refreshHistory() {
+    setFresh(await api.answers(project.id));
+  }
 
   async function submit() {
     const answers = questions
@@ -52,6 +76,7 @@ export default function Interview() {
       setReady(step.ready_to_evaluate);
       setDrafts({});
       reload();
+      refreshHistory();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -78,9 +103,29 @@ export default function Interview() {
           These questions are chosen from what you have already said. Short or vague answers get handed back with a
           reason — that is the tool working, not you failing.
         </p>
+        {answered.length > 0 && (
+          <button className="btn btn--quiet btn--small mt-2" onClick={jumpToAnswers}>
+            {canEdit ? `Change an answer (${answered.length})` : `See the answers (${answered.length})`}
+          </button>
+        )}
       </header>
 
       <QuestionHero project={project} showLineage={false} />
+
+      {history && (
+        <OutOfDate projectId={project.id} items={history.outdated} canEdit={canEdit} linkToPages onUpdated={changed} />
+      )}
+
+      {history && (
+        <ProjectDetailsCard
+          project={project}
+          canEdit={canEdit}
+          onSaved={() => {
+            reload();
+            refreshHistory();
+          }}
+        />
+      )}
 
       {completeness !== null && (
         <Card>
@@ -111,7 +156,7 @@ export default function Interview() {
         </div>
       )}
 
-      {questions.length > 0 ? (
+      {history && !canEdit ? null : questions.length > 0 ? (
         <Card title="Answer these">
           {questions.map((question) => (
             <label key={question.key} className="field">
@@ -141,7 +186,7 @@ export default function Interview() {
       ) : (
         <Card title={ready ? "Interview complete" : "Nothing left to ask right now"}>
           <p className="muted">
-            The engine has enough to evaluate the project. You can come back and revise answers at any point; every
+            The engine has enough to evaluate the project. You can change any answer below at any point; every
             evaluation is stored so you can see the score move.
           </p>
           <button className="btn" onClick={evaluate} disabled={busy}>
@@ -152,23 +197,7 @@ export default function Interview() {
 
       {error && <Callout tone="flag">{error}</Callout>}
 
-      {answered.length > 0 && (
-        <Card title={`What you have told the engine (${answered.length})`}>
-          <table className="table">
-            <tbody>
-              {answered.map((turn) => (
-                <tr key={turn.id}>
-                  <th style={{ width: "30%", borderBottom: "1px solid var(--rule)" }}>{turn.question_text}</th>
-                  <td>
-                    {turn.answer_text}
-                    {turn.followup_note && <div className="faint">{turn.followup_note}</div>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+      {history && <YourAnswers projectId={project.id} history={history} onChanged={changed} />}
     </div>
   );
 }

@@ -38,7 +38,7 @@ const SECTION_GROUPS: { heading: string; links: [string, string][] }[] = [
   {
     heading: "Research",
     links: [
-      ["interview", "Interview"],
+      ["interview", "Interview and answers"],
       ["analysis", "Question evaluation"],
       ["novelty", "Novelty check"],
       ["refine", "Question rewrite"],

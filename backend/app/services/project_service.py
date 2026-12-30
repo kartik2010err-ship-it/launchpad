@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.enums import Stage, TaskStatus
-from app.models.project import InterviewTurn, Project, QuestionRevision
+from app.models.project import InterviewTurn, Project, QuestionRevision, utcnow
 from app.models.workspace import Evaluation, MockJudgeSession, PosterDraft, ResearchPlan, TimelineTask
 from app.schemas.evaluation import EvaluationResult, InterviewStep
 from app.services import poster as poster_service
@@ -55,9 +55,9 @@ def mock_interview_done(db: Session, project_id: int) -> bool:
 
 
 def record_answers(db: Session, project: Project, answers: list) -> list[str]:
-    keys: list[str] = []
-    from app.models.project import utcnow
+    from app.services import answer_history_service
 
+    keys: list[str] = []
     for item in answers:
         turn = next(
             (t for t in project.interview_turns if t.question_key == item.question_key),
@@ -72,8 +72,10 @@ def record_answers(db: Session, project: Project, answers: list) -> list[str]:
             )
             db.add(turn)
             project.interview_turns.append(turn)
-        turn.answer_text = item.answer
-        turn.answered_at = utcnow()
+            db.flush()
+        # Answering a question again (the interview hands vague answers back)
+        # keeps the earlier answer in its history instead of overwriting it.
+        answer_history_service.set_answer(db, project, turn, item.answer)
         keys.append(item.question_key)
     db.flush()
     return keys
@@ -84,7 +86,10 @@ def advance_interview(db: Session, project: Project, answered_keys: list[str], m
     signals = signals_for(project)
     step = provider.next_questions(signals, max_questions, answered_keys)
 
+    from app.services import answer_history_service
+
     existing = {t.question_key for t in project.interview_turns}
+    round_number = answer_history_service.next_round(project)
     for question in step.questions:
         if question.key in existing:
             continue
@@ -94,6 +99,7 @@ def advance_interview(db: Session, project: Project, answered_keys: list[str], m
             question_text=question.text,
             dimension=question.dimension,
             why_asked=question.why_asked,
+            round_number=round_number,
         ))
     for critique in step.critiques:
         turn = next((t for t in project.interview_turns if t.question_key == critique.question_key), None)
@@ -182,6 +188,8 @@ def add_revision(
     )
     db.add(revision)
     project.revisions.append(revision)
+    if project.current_question != text:
+        project.inputs_changed_at = utcnow()
     project.current_question = text
     db.flush()
     return revision

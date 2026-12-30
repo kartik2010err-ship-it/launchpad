@@ -120,6 +120,9 @@ class Project(Base):
     # Distinct from updated_at: a nightly status recompute must not make a
     # dormant project look active.
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # When an interview answer, the research question, grade or category last
+    # changed. Anything generated before this is out of date.
+    inputs_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
     owner: Mapped[User | None] = relationship(back_populates="projects", foreign_keys=[owner_id])
     mentor: Mapped[User | None] = relationship(foreign_keys=[mentor_id])
@@ -182,5 +185,27 @@ class InterviewTurn(Base):
     followup_note: Mapped[str | None] = mapped_column(Text, default=None)
     asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    # Which batch of questions this was asked in. Null for turns asked before
+    # rounds were recorded; those are grouped by when they were asked.
+    round_number: Mapped[int | None] = mapped_column(Integer, default=None)
 
     project: Mapped[Project] = relationship(back_populates="interview_turns")
+    versions: Mapped[list["InterviewAnswerVersion"]] = relationship(
+        back_populates="turn", cascade="all, delete-orphan", order_by="InterviewAnswerVersion.id"
+    )
+
+
+class InterviewAnswerVersion(Base):
+    """An answer the student later replaced. The current answer stays on the
+    turn; every earlier one is kept here so it can be compared and restored."""
+
+    __tablename__ = "interview_answer_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    turn_id: Mapped[int] = mapped_column(ForeignKey("interview_turns.id"), index=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    answer_text: Mapped[str] = mapped_column(Text)
+    written_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    replaced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    turn: Mapped[InterviewTurn] = relationship(back_populates="versions")

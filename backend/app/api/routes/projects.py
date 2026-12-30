@@ -11,6 +11,10 @@ from app.models.project import Project, User
 from app.models.workspace import Evaluation, MentorComment, ResearchPlan
 from app.schemas.evaluation import EvaluationResult, InterviewStep, RefinementResult
 from app.schemas.project import (
+    AnswerEdit,
+    AnswerHistory,
+    AnswerRestore,
+    AnswerSaved,
     EvaluationOut,
     InterviewSubmission,
     MentorCommentCreate,
@@ -27,6 +31,7 @@ from app.schemas.project import (
 )
 from app.services import (
     activity_service,
+    answer_history_service,
     project_move_service,
     project_service,
     project_status_service,
@@ -121,7 +126,17 @@ def update_project(
     project: Project = Depends(get_editable_project),
     db: Session = Depends(get_db),
 ) -> Project:
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    # Grade, category and topic feed the evaluation and research plan, so
+    # changing them makes those out of date. The title only labels the project.
+    if any(
+        field in changes and changes[field] is not None and changes[field] != getattr(project, field)
+        for field in ("grade_level", "category", "topic")
+    ):
+        answer_history_service.mark_inputs_changed(project)
+    for field, value in changes.items():
+        if value is None and field in ("title", "category", "grade_level", "stage"):
+            continue  # required columns: null means "leave it"
         setattr(project, field, value)
     db.commit()
     db.refresh(project)
@@ -164,13 +179,75 @@ def move_project(
 @router.post("/{project_id}/interview", response_model=InterviewStep)
 def interview(
     payload: InterviewSubmission,
-    project: Project = Depends(get_project),
+    project: Project = Depends(get_editable_project),
     db: Session = Depends(get_db),
 ) -> InterviewStep:
     answered = project_service.record_answers(db, project, payload.answers)
     step = project_service.advance_interview(db, project, answered, payload.max_questions)
     db.commit()
     return step
+
+
+def _can_edit(db: Session, project: Project, user: User) -> bool:
+    membership = workspace_service.membership_for(db, project.workspace_id, user.id)
+    return workspace_service.can_edit_project(db, project, membership)
+
+
+@router.get("/{project_id}/answers", response_model=AnswerHistory)
+def answers(
+    project: Project = Depends(get_project),
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> dict:
+    """Every answer so far, grouped by round, with its earlier versions, and
+    which stored results are out of date because answers changed since."""
+    return answer_history_service.history(db, project, _can_edit(db, project, user))
+
+
+def _saved(db: Session, project: Project, result: dict) -> dict:
+    db.commit()
+    db.refresh(project)
+    return {**result, "history": answer_history_service.history(db, project, True)}
+
+
+@router.put("/{project_id}/answers/{turn_id}", response_model=AnswerSaved)
+def edit_answer(
+    turn_id: int,
+    payload: AnswerEdit,
+    project: Project = Depends(get_editable_project),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        result = answer_history_service.edit(db, project, turn_id, payload.answer)
+    except answer_history_service.AnswerError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return _saved(db, project, result)
+
+
+@router.post("/{project_id}/answers/{turn_id}/restore", response_model=AnswerSaved)
+def restore_answer(
+    turn_id: int,
+    payload: AnswerRestore,
+    project: Project = Depends(get_editable_project),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        result = answer_history_service.restore(db, project, turn_id, payload.version_id)
+    except answer_history_service.AnswerError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return _saved(db, project, result)
+
+
+@router.post("/{project_id}/outdated/update", response_model=AnswerHistory)
+def update_outdated(
+    project: Project = Depends(get_editable_project),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Re-run whatever is out of date. Earlier results are kept, not replaced."""
+    answer_history_service.update_outdated(db, project)
+    db.commit()
+    db.refresh(project)
+    return answer_history_service.history(db, project, True)
 
 
 # --------------------------------------------------------------------------- #

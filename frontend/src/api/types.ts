@@ -1257,3 +1257,43 @@ export interface MoveOptions {
   reason: string | null;
   targets: MoveTarget[];
 }
+
+export interface AnswerVersion {
+  id: number;
+  answer_text: string;
+  written_at: string | null;
+  replaced_at: string;
+}
+
+export interface Answer {
+  turn_id: number;
+  question_key: string;
+  question_text: string;
+  dimension: string;
+  answer_text: string;
+  answered_at: string | null;
+  followup_note: string | null;
+  accepted: boolean | null;
+  versions: AnswerVersion[];
+}
+
+export interface OutdatedItem {
+  key: "evaluation" | "research_plan";
+  label: string;
+  page: string;
+  made_at: string;
+  out_of_date: boolean;
+  changes: string[];
+}
+
+export interface AnswerHistory {
+  can_edit: boolean;
+  rounds: { number: number; answers: Answer[] }[];
+  outdated: OutdatedItem[];
+}
+
+export interface AnswerSaved {
+  changed: boolean;
+  critique: AnswerCritique | null;
+  history: AnswerHistory;
+}

@@ -168,6 +168,12 @@ export const api = {
 
   refine: (id: number) => post<T.RefinementResult>(`/projects/${id}/refine`),
   selectQuestion: (id: number, payload: Record<string, unknown>) => post<T.Project>(`/projects/${id}/question`, payload),
+  answers: (id: number) => get<T.AnswerHistory>(`/projects/${id}/answers`),
+  editAnswer: (id: number, turnId: number, answer: string) =>
+    put<T.AnswerSaved>(`/projects/${id}/answers/${turnId}`, { answer }),
+  restoreAnswer: (id: number, turnId: number, versionId: number) =>
+    post<T.AnswerSaved>(`/projects/${id}/answers/${turnId}/restore`, { version_id: versionId }),
+  updateOutdated: (id: number) => post<T.AnswerHistory>(`/projects/${id}/outdated/update`, {}),
 
   createPlan: (id: number) => post<T.ResearchPlan>(`/projects/${id}/research-plan`),
   getPlan: (id: number) => get<T.ResearchPlan>(`/projects/${id}/research-plan`),

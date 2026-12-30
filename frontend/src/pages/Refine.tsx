@@ -163,7 +163,7 @@ export default function Refine() {
               busy={busy}
               onSelect={(v) =>
                 adopt({
-                  text: v.question,
+                  question: v.question,
                   variant: v.variant,
                   rationale: v.what_changed.join(" "),
                   improvements: v.what_changed,
@@ -181,7 +181,7 @@ export default function Refine() {
             <button
               className="btn mt-3"
               disabled={busy || custom.trim().length < 10}
-              onClick={() => adopt({ text: custom.trim(), source: "student_edit" })}
+              onClick={() => adopt({ question: custom.trim() })}
             >
               Save my version
             </button>

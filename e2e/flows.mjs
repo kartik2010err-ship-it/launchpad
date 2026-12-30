@@ -54,6 +54,29 @@ await page.waitForLoadState("networkidle");
 const hasScore = /\b\d{1,3}\b/.test(await page.locator("main, .main, #root").first().innerText());
 step("evaluation renders on analysis page", hasScore && errors.length === 0);
 
+// Going back to change an interview answer, on a phone.
+{
+  await page.goto(`${BASE}/projects/${pid}/interview`);
+  await page.getByRole("button", { name: /Change an answer/ }).click();
+  const answer = page.locator("#your-answers .answer").first();
+  const before = await answer.locator(".answer__text").innerText();
+  await answer.getByRole("button", { name: /^Edit your answer/ }).click();
+  await answer.locator("textarea").fill("Five bean plants per salt level (0, 1, 2 and 4 g/L), heights measured in cm every two days for three weeks.");
+  await answer.getByRole("button", { name: "Save answer" }).click();
+  await answer.getByText("Answer saved.").waitFor({ timeout: 8000 }).catch(() => {});
+  step("an answer can be edited after the interview", (await answer.locator(".answer__text").innerText()).startsWith("Five bean plants"));
+  step("the earlier answer is kept", (await answer.locator(".answer__versions summary").innerText()).includes("Earlier versions (1)"));
+  const stale = page.locator(".callout", { hasText: "Out of date" });
+  step("the evaluation is marked out of date, not silently redone", (await stale.count()) === 1 && (await stale.innerText()).includes("Changed your answer"));
+  await stale.getByRole("button", { name: "Update evaluation" }).click();
+  await stale.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  step("one button brings it up to date", (await page.locator(".callout", { hasText: "Out of date" }).count()) === 0);
+  await answer.locator(".answer__versions summary").click();
+  await answer.getByRole("button", { name: "Restore this version" }).first().click();
+  await answer.getByText("Earlier version restored.").waitFor({ timeout: 8000 }).catch(() => {});
+  step("an earlier version can be restored", (await answer.locator(".answer__text").innerText()) === before && errors.length === 0);
+}
+
 // Client-side navigation (no reload) updates the tab title too.
 // On a phone the navigation sits behind the Menu button, as a user finds it.
 const menu = page.getByRole("button", { name: "Menu" });
